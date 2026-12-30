@@ -1,0 +1,218 @@
+{
+  "items": [
+    {
+      "part_no": "P90001-B21",
+      "qty": 2,
+      "description": "SYN Gen12 Server Chassis",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90002-B21",
+      "qty": 4,
+      "description": "SYN Xeon 32-core Processor for Gen12 servers with high performance heatsink kit",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P90010-B21",
+      "qty": 10,
+      "description": "SYN filler part 10",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90011-B21",
+      "qty": 11,
+      "description": "SYN filler part 11",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90012-B21",
+      "qty": 12,
+      "description": "SYN filler part 12",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90013-B21",
+      "qty": 13,
+      "description": "SYN filler part 13",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90014-B21",
+      "qty": 14,
+      "description": "SYN filler part 14",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90015-B21",
+      "qty": 15,
+      "description": "SYN filler part 15",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90016-B21",
+      "qty": 16,
+      "description": "SYN filler part 16",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90017-B21",
+      "qty": 17,
+      "description": "SYN filler part 17",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90018-B21",
+      "qty": 18,
+      "description": "SYN filler part 18",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90019-B21",
+      "qty": 19,
+      "description": "SYN filler part 19",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90020-B21",
+      "qty": 20,
+      "description": "SYN filler part 20",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90021-B21",
+      "qty": 21,
+      "description": "SYN filler part 21",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90022-B21",
+      "qty": 22,
+      "description": "SYN filler part 22",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90023-B21",
+      "qty": 23,
+      "description": "SYN filler part 23",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90024-B21",
+      "qty": 24,
+      "description": "SYN filler part 24",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90025-B21",
+      "qty": 25,
+      "description": "SYN filler part 25",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90026-B21",
+      "qty": 26,
+      "description": "SYN filler part 26",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90027-B21",
+      "qty": 27,
+      "description": "SYN filler part 27",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90028-B21",
+      "qty": 28,
+      "description": "SYN filler part 28",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90029-B21",
+      "qty": 29,
+      "description": "SYN filler part 29",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90030-B21",
+      "qty": 30,
+      "description": "SYN filler part 30",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90031-B21",
+      "qty": 31,
+      "description": "SYN filler part 31",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90032-B21",
+      "qty": 32,
+      "description": "SYN filler part 32",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90033-B21",
+      "qty": 33,
+      "description": "SYN filler part 33",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90034-B21",
+      "qty": 34,
+      "description": "SYN filler part 34",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90035-B21",
+      "qty": 35,
+      "description": "SYN filler part 35",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90036-B21",
+      "qty": 36,
+      "description": "SYN filler part 36",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90037-B21",
+      "qty": 37,
+      "description": "SYN filler part 37",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90038-B21",
+      "qty": 38,
+      "description": "SYN filler part 38",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90039-B21",
+      "qty": 39,
+      "description": "SYN filler part 39",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P90003-B21",
+      "qty": 16,
+      "description": "SYN 64GB DDR5 RDIMM dual rank x4 registered smart memory kit",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "H90001",
+      "qty": 1,
+      "description": "SYN 5Y Tech Care Essential Service",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "repeated header": 1,
+    "option row (option of previous part)": 1,
+    "total/subtotal row": 1,
+    "page footer": 2
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

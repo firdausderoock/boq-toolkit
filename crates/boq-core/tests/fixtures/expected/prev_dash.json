@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "part_no": "Q99001A",
+      "qty": 1,
+      "description": "SYN base part",
+      "confidence": "High"
+    },
+    {
+      "part_no": "Q99001A-B21",
+      "qty": 1,
+      "description": "SYN real part = previous + dash suffix",
+      "confidence": "High"
+    },
+    {
+      "part_no": "HU9A6A5",
+      "qty": 1,
+      "description": "SYN care pack",
+      "confidence": "High"
+    },
+    {
+      "part_no": "JL999A",
+      "qty": 2,
+      "description": "SYN switch",
+      "confidence": "High"
+    },
+    {
+      "part_no": "JL999AB",
+      "qty": 2,
+      "description": "SYN switch variant",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "option row (option of previous part)": 1
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

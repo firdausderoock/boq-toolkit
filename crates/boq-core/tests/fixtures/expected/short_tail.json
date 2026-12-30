@@ -1,0 +1,39 @@
+{
+  "items": [
+    {
+      "part_no": "Q96001AA S",
+      "qty": 1,
+      "description": "SYN stray 1-char tail",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P96002-B21",
+      "qty": 2,
+      "description": "SYN parent",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P96002-B21 0D",
+      "qty": 2,
+      "description": "SYN 2-char tail after parent",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "HX1A2B5",
+      "qty": 1,
+      "description": "SYN care pack with option",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P96003-B21 0C4V",
+      "qty": 1,
+      "description": "SYN 4-char separate tail",
+      "confidence": "Low"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

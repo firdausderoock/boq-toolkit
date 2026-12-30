@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "part_no": "P91001-B21",
+      "qty": 1,
+      "description": "SYN Edge Server",
+      "confidence": "High"
+    },
+    {
+      "part_no": "HA114A1",
+      "qty": 1,
+      "description": "SYN Installation and Startup Service",
+      "confidence": "High"
+    },
+    {
+      "part_no": "HZ2B3C5",
+      "qty": 1,
+      "description": "SYN 3Y Tech Care Critical",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "option row (option of previous part)": 1,
+    "total/subtotal row": 1
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

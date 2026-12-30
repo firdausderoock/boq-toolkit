@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "part_no": "P9B001-B21",
+      "qty": 1,
+      "description": "SYN nbsp before dash",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B002-B21",
+      "qty": 2,
+      "description": "SYN zero-width space",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B003-B21",
+      "qty": 3,
+      "description": "SYN bom + non-breaking hyphen",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B004-B21",
+      "qty": 4,
+      "description": "SYN hyphen",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B005-B21",
+      "qty": 5,
+      "description": "SYN minus sign",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B006-B21",
+      "qty": 6,
+      "description": "SYN spaced dash with option",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

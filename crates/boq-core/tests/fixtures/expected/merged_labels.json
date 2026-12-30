@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "part_no": "P60001-B21",
+      "qty": 2,
+      "description": "SYN Compute Node",
+      "confidence": "High",
+      "group_label": "1_Compute"
+    },
+    {
+      "part_no": "P60002-B21",
+      "qty": 4,
+      "description": "SYN Compute CPU",
+      "confidence": "High",
+      "group_label": "1_Compute"
+    },
+    {
+      "part_no": "JL700A",
+      "qty": 2,
+      "description": "SYN ToR Switch",
+      "confidence": "High",
+      "group_label": "2_Network"
+    },
+    {
+      "part_no": "JL701A",
+      "qty": 8,
+      "description": "SYN Transceiver",
+      "confidence": "High",
+      "group_label": "2_Network"
+    },
+    {
+      "part_no": "P60011-B21",
+      "qty": 1,
+      "description": "SYN Storage Shelf",
+      "confidence": "High",
+      "group_label": "Section: Storage"
+    },
+    {
+      "part_no": "P60012-B21",
+      "qty": 2,
+      "description": "SYN Tape Drive",
+      "confidence": "High",
+      "group_label": "Section: Backup"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "option row (option of previous part)": 1
+  },
+  "tables": 2,
+  "error": null,
+  "notes_min": 0
+}

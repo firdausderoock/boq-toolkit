@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "part_no": "P96001-B21",
+      "qty": 1,
+      "description": "SYN NQ server SVC",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P96002-B21",
+      "qty": 2,
+      "description": "SYN NQ chassis H12345 Kit",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P96003-B21",
+      "qty": 3,
+      "description": "SYN NQ after SVC",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

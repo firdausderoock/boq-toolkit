@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "part_no": "P93001-B21",
+      "qty": 1,
+      "description": "SYN Standalone with option",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P93002-B21",
+      "qty": 2,
+      "description": "SYN Text qty",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P93003-B21",
+      "qty": 3,
+      "description": "SYN Quoted; with delimiter",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P93004-B21",
+      "qty": 0,
+      "description": "SYN Missing qty",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P93005-B21",
+      "qty": 0,
+      "description": "SYN Zero qty",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "X-1",
+      "qty": 1,
+      "description": "SYN Unknown shape",
+      "confidence": "Low"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

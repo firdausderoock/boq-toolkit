@@ -1,0 +1,57 @@
+{
+  "items": [
+    {
+      "part_no": "P30001-B21",
+      "qty": 2,
+      "description": "SYN Rack Server",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P30002-B21",
+      "qty": 4,
+      "description": "SYN Power Supply",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "Q1J09B",
+      "qty": 10,
+      "description": "SYN Fibre Cable",
+      "confidence": "High"
+    },
+    {
+      "part_no": "S2A41AAE",
+      "qty": 1,
+      "description": "SYN Management License",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P30003-B21",
+      "qty": 2,
+      "description": "SYN Rail Kit",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P30004-B21",
+      "qty": 3,
+      "description": "SYN Bezel",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P30005-B21",
+      "qty": 6,
+      "description": "SYN 2.4TB SAS HDD",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P30006-B21",
+      "qty": 2,
+      "description": "",
+      "confidence": "Medium"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 4,
+  "error": null,
+  "notes_min": 0
+}

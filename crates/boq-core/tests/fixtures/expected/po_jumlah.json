@@ -1,0 +1,33 @@
+{
+  "items": [
+    {
+      "part_no": "P92001-B21",
+      "qty": 2,
+      "description": "SYN Server Lokal",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P92002-B21",
+      "qty": 8,
+      "description": "SYN Disk Lokal",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P92021-B21",
+      "qty": 3,
+      "description": "SYN Switch",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P92022-B21",
+      "qty": 2,
+      "description": "SYN Cable",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 2,
+  "error": null,
+  "notes_min": 1
+}

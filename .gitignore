@@ -1,0 +1,18 @@
+# customer sample files: local only, never commit
+boq-template/
+toc-template/
+
+# build output
+/target/
+/node_modules/
+/dist/
+/src-tauri/gen/
+.DS_Store
+
+# internal working notes: local only
+docs/qa-detector.md
+docs/qa-v1.md
+docs/smoke-real-samples.md
+docs/owner-test-v1.md
+docs/app-flow.md
+docs/workflow-mockup.html

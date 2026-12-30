@@ -1,0 +1,294 @@
+{
+  "items": [
+    {
+      "part_no": "P98001-B21",
+      "qty": 1,
+      "description": "SYN Rack 42U with side panels included",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P98002-B21",
+      "qty": 2,
+      "description": "SYN filler 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98003-B21",
+      "qty": 2,
+      "description": "SYN filler 3",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98004-B21",
+      "qty": 2,
+      "description": "SYN filler 4",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98005-B21",
+      "qty": 2,
+      "description": "SYN filler 5",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98006-B21",
+      "qty": 2,
+      "description": "SYN filler 6",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98007-B21",
+      "qty": 2,
+      "description": "SYN filler 7",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98008-B21",
+      "qty": 2,
+      "description": "SYN filler 8",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98009-B21",
+      "qty": 2,
+      "description": "SYN filler 9",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98010-B21",
+      "qty": 2,
+      "description": "SYN filler 10",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98011-B21",
+      "qty": 2,
+      "description": "SYN filler 11",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98012-B21",
+      "qty": 2,
+      "description": "SYN filler 12",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98013-B21",
+      "qty": 2,
+      "description": "SYN filler 13",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98014-B21",
+      "qty": 2,
+      "description": "SYN filler 14",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98015-B21",
+      "qty": 2,
+      "description": "SYN filler 15",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98016-B21",
+      "qty": 2,
+      "description": "SYN filler 16",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98017-B21",
+      "qty": 2,
+      "description": "SYN filler 17",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98018-B21",
+      "qty": 2,
+      "description": "SYN filler 18",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98019-B21",
+      "qty": 2,
+      "description": "SYN filler 19",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98020-B21",
+      "qty": 2,
+      "description": "SYN filler 20",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98021-B21",
+      "qty": 2,
+      "description": "SYN filler 21",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98022-B21",
+      "qty": 2,
+      "description": "SYN filler 22",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98023-B21",
+      "qty": 2,
+      "description": "SYN filler 23",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98024-B21",
+      "qty": 2,
+      "description": "SYN filler 24",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98025-B21",
+      "qty": 2,
+      "description": "SYN filler 25",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98026-B21",
+      "qty": 2,
+      "description": "SYN filler 26",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98027-B21",
+      "qty": 2,
+      "description": "SYN filler 27",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98028-B21",
+      "qty": 2,
+      "description": "SYN filler 28",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98029-B21",
+      "qty": 2,
+      "description": "SYN filler 29",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98030-B21",
+      "qty": 2,
+      "description": "SYN filler 30",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98031-B21",
+      "qty": 2,
+      "description": "SYN filler 31",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98032-B21",
+      "qty": 2,
+      "description": "SYN filler 32",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98033-B21",
+      "qty": 2,
+      "description": "SYN filler 33",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98034-B21",
+      "qty": 2,
+      "description": "SYN filler 34",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98035-B21",
+      "qty": 2,
+      "description": "SYN filler 35",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98036-B21",
+      "qty": 2,
+      "description": "SYN filler 36",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98037-B21",
+      "qty": 2,
+      "description": "SYN filler 37",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98038-B21",
+      "qty": 2,
+      "description": "SYN filler 38",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98039-B21",
+      "qty": 2,
+      "description": "SYN filler 39",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98040-B21",
+      "qty": 2,
+      "description": "SYN filler 40",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98041-B21",
+      "qty": 2,
+      "description": "SYN filler 41",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98042-B21",
+      "qty": 2,
+      "description": "SYN filler 42",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98043-B21",
+      "qty": 2,
+      "description": "SYN filler 43",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98044-B21",
+      "qty": 2,
+      "description": "SYN filler 44",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98045-B21",
+      "qty": 2,
+      "description": "SYN filler 45",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98099-B21",
+      "qty": 16,
+      "description": "SYN Memory kit 64GB dual rank registered",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P98100-B21",
+      "qty": 2,
+      "description": "SYN PDU",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "repeated header": 1,
+    "page footer": 1
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

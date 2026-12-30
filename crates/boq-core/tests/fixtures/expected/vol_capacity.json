@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "part_no": "P9B001A",
+      "qty": 4,
+      "description": "SYN storage shelf",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B002A",
+      "qty": 2,
+      "description": "SYN disk enclosure",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B003A",
+      "qty": 3,
+      "description": "SYN drive",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P9B004A",
+      "qty": 0,
+      "description": "SYN array",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P9B005A",
+      "qty": 2,
+      "description": "SYN array",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P9B006A",
+      "qty": 0,
+      "description": "SYN array",
+      "confidence": "Low"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 4,
+  "error": null,
+  "notes_min": 0
+}

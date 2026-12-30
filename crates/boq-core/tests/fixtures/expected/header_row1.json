@@ -1,0 +1,42 @@
+{
+  "items": [
+    {
+      "part_no": "P10001-B21",
+      "qty": 1,
+      "description": "SYN DL380 Gen12 8SFF Server",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P10002-B21",
+      "qty": 2,
+      "description": "SYN Xeon 2.4GHz 32-core Processor",
+      "confidence": "High"
+    },
+    {
+      "part_no": "123456-B21",
+      "qty": 8,
+      "description": "SYN 64GB DDR5 Memory Kit",
+      "confidence": "High"
+    },
+    {
+      "part_no": "R0Q70A",
+      "qty": 1,
+      "description": "SYN Storage Array Base",
+      "confidence": "High"
+    },
+    {
+      "part_no": "JL663A",
+      "qty": 2,
+      "description": "SYN 48-port Switch",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "option row (option of previous part)": 3,
+    "option row (option code only)": 1
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

@@ -1,0 +1,120 @@
+{
+  "items": [
+    {
+      "part_no": "P50101-B21",
+      "qty": 1,
+      "description": "SYN config 1 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50102-B21",
+      "qty": 2,
+      "description": "SYN config 1 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50201-B21",
+      "qty": 2,
+      "description": "SYN config 2 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50202-B21",
+      "qty": 4,
+      "description": "SYN config 2 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50301-B21",
+      "qty": 3,
+      "description": "SYN config 3 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50302-B21",
+      "qty": 6,
+      "description": "SYN config 3 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50401-B21",
+      "qty": 4,
+      "description": "SYN config 4 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50402-B21",
+      "qty": 8,
+      "description": "SYN config 4 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50501-B21",
+      "qty": 5,
+      "description": "SYN config 5 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50502-B21",
+      "qty": 10,
+      "description": "SYN config 5 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50601-B21",
+      "qty": 6,
+      "description": "SYN config 6 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50602-B21",
+      "qty": 12,
+      "description": "SYN config 6 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50701-B21",
+      "qty": 7,
+      "description": "SYN config 7 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50702-B21",
+      "qty": 14,
+      "description": "SYN config 7 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50801-B21",
+      "qty": 8,
+      "description": "SYN config 8 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50802-B21",
+      "qty": 16,
+      "description": "SYN config 8 part 2",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50901-B21",
+      "qty": 9,
+      "description": "SYN config 9 part 1",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P50902-B21",
+      "qty": 18,
+      "description": "SYN config 9 part 2",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [
+    "Hidden calc",
+    "Very hidden"
+  ],
+  "dropped_min": {},
+  "tables": 9,
+  "error": null,
+  "notes_min": 0
+}

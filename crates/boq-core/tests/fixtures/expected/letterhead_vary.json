@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "part_no": "P98001-B21",
+      "qty": 2,
+      "description": "SYN Server 1U",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P98002-B21",
+      "qty": 1,
+      "description": "SYN Router 8 port with rack mount kit",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P98003-B21",
+      "qty": 4,
+      "description": "SYN Disk 2TB hot plug",
+      "confidence": "Medium",
+      "group_label": "Storage"
+    },
+    {
+      "part_no": "P98004-B21",
+      "qty": 2,
+      "description": "SYN PSU",
+      "confidence": "High",
+      "group_label": "Storage"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "page header": 2
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

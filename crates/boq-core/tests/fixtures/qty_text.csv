@@ -1,0 +1,6 @@
+Part Number;Qty;Description
+P97001-B21;1.000;SYN id-ID thousand
+P97002-B21;1,000;SYN en thousand
+P97003-B21;2,0;SYN decimal comma
+P97004-B21;2.0;SYN dot zero
+P97005-B21;3;SYN plain

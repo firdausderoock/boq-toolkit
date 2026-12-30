@@ -1,0 +1,7 @@
+Part Number;Qty;Description
+P93001-B21  0D1;1;SYN Standalone with option
+P93002-B21;2 ea;SYN Text qty
+P93003-B21;3 pcs;"SYN Quoted; with delimiter"
+P93004-B21;;SYN Missing qty
+P93005-B21;0;SYN Zero qty
+X-1;1;SYN Unknown shape

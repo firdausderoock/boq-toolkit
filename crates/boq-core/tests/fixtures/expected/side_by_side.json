@@ -1,0 +1,39 @@
+{
+  "items": [
+    {
+      "part_no": "P40001-B21",
+      "qty": 2,
+      "description": "SYN Gen12 Server",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P40002-B21",
+      "qty": 4,
+      "description": "SYN 32GB DIMM",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P40011-B21",
+      "qty": 3,
+      "description": "SYN Gen11 Server",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P40012-B21",
+      "qty": 6,
+      "description": "SYN 16GB DIMM",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P40013-B21",
+      "qty": 1,
+      "description": "SYN Rail Kit",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 2,
+  "error": null,
+  "notes_min": 0
+}

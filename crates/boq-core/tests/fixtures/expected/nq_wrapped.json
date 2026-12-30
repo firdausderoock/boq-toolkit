@@ -1,0 +1,35 @@
+{
+  "items": [
+    {
+      "part_no": "P95001-B21",
+      "qty": 2,
+      "description": "SYN NQ server",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P95002-B21",
+      "qty": 3,
+      "description": "SYN NQ wide wrapped part",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "",
+      "qty": 4,
+      "description": "SYN NQ row without part",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P95003-B21",
+      "qty": 5,
+      "description": "SYN NQ after wrap",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "option row (no part number)": 1
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

@@ -1,0 +1,29 @@
+{
+  "items": [
+    {
+      "part_no": "P97001-B21",
+      "qty": 2,
+      "description": "SYN Server 1U",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P97002-B21",
+      "qty": 1,
+      "description": "SYN Switch 48 port with stacking kit",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P97003-B21",
+      "qty": 4,
+      "description": "SYN PDU",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "page header": 1
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

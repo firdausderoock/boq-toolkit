@@ -1,0 +1,39 @@
+{
+  "items": [
+    {
+      "part_no": "P97001-B21",
+      "qty": 0,
+      "description": "SYN id-ID thousand",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P97002-B21",
+      "qty": 0,
+      "description": "SYN en thousand",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P97003-B21",
+      "qty": 0,
+      "description": "SYN decimal comma",
+      "confidence": "Low"
+    },
+    {
+      "part_no": "P97004-B21",
+      "qty": 2,
+      "description": "SYN dot zero",
+      "confidence": "Medium"
+    },
+    {
+      "part_no": "P97005-B21",
+      "qty": 3,
+      "description": "SYN plain",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

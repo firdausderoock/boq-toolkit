@@ -1,0 +1,172 @@
+# boq-core backend notes
+
+No server: `boq-core` is a pure Rust library and `boq` is its CLI. The desktop UI calls the library directly.
+
+## Run
+
+```sh
+source ~/.cargo/env
+cargo build --release
+./target/release/boq import <files…>          # human report; exit 2 on any error or Low row
+./target/release/boq import <files…> --json   # items + report, one object per file
+./target/release/boq scan <folder> [--no-subfolders] [--json]   # classify deal folder files (read-only)
+./target/release/boq clean <file> [--out <path>]   # clean BoQ; default <stem>_clean_v<N>.xlsx next to file
+./target/release/boq toc-map-init --template <xlsx> --boq <file> [--out map.json]   # suggested ToC mapping
+./target/release/boq toc --template <xlsx> --boq <file> --map <json> [--out <xlsx>]  # filled ToC _filled_vN
+```
+
+## ToC template + mapping (`crates/boq-core/src/toc/`)
+
+```rust
+boq_core::toc::parse_template(path: &Path) -> Result<Template>
+boq_core::toc::Mapping::init(&Template, &[Item], nodes: Option<u32>, old: Option<Mapping>) -> Mapping
+boq_core::toc::suggest(komponen: &str, spec: &str, items: &[Item]) -> Vec<u32>   // 1-based BoQ No
+```
+
+- Header found by text: `No`, `Spesifikasi yang dibutuhkan`, `No`, `Spesifikasi yang diberikan|ditawarkan`, optional
+  `Jumlah|Jumblah`, `Keterangan`. Letters come from the file. Requirement rows = non-empty No + Komponen below the
+  header (and below the `Komponen` sub-header when present).
+- BoQ sheet = a sheet with No, Qty, Product #/Number and Description headers; `Qty Per-Unit`/`Qty/Server` = `per_unit`.
+- Not side-by-side: error starts with `not a side-by-side ToC: `.
+- Mapping JSON: `{nodes, requirements:[{row, no, komponen, boq_items, url, text, status, suggested}]}`.
+  `status` is `Comply|Unverified` only (`Not Comply` fails to load). No items/url/text = `Unverified` on read and write.
+  `suggested` is a hint, never evidence. Re-run keeps rows whose `row` + `komponen` still match; suggestions refresh.
+- `toc-map-init` refuses a BoQ with Low rows, writes via temp file + rename (old map survives a failed write).
+
+## ToC fill + export (`toc/fill.rs`, `toc/sheet.rs`, `toc/book.rs`, `toc/write.rs`, `toc/images.rs`, `toc/place.rs`, `toc/export.rs`)
+
+```rust
+boq_core::toc::fill(template: &Path, items: &[Item], mapping: &Mapping) -> Result<(Vec<u8>, TocReport)>
+boq_core::toc::export_toc(template, items, mapping, out: Option<&Path>) -> Result<(PathBuf, TocReport)>
+```
+```sh
+./target/release/boq toc --template <xlsx> --boq <file> --map <json> [--out <xlsx>] [--json]   # exit 2 on structure diff
+```
+- Zip patch: every part `raw_copy_file`d; only the ToC sheet, BoQ sheet, `xl/workbook.xml` (`_xlnm._FilterDatabase`),
+  table parts and the image parts below are rewritten, by byte span; untouched XML bytes stay as they were. Cells
+  become `inlineStr`, keep `s=`. Merged cells written at the top-left anchor. Comments and VML are never touched.
+- Images: every picture anchor on the ToC sheet drawing is removed (`twoCellAnchor`, `oneCellAnchor`,
+  `absoluteAnchor`), with its drawing rel, the media part when no other rel uses it, and `[Content_Types]` entries that
+  become unused. Then one price-free `toc::png` table (No, Qty, Product #, Description of the mapped BoQ rows) per
+  source cell with `boq_items` is added as `xl/media/boq-evidence-N.png` in a two-cell anchor (`editAs="oneCell"`)
+  inside that row's merged offer area, scaled to fit. It sits in the free band of the cell: under the text for
+  top/centre-aligned cells, above it for bottom-aligned cells (Excel default; all 6 real templates). A sheet with no
+  drawing gets a new `xl/drawings/boq-evidence-N.xml`.
+  ponytail: text height is estimated at 16 px per line; long wrapped source text can be overlapped. Measure text when QA hits it.
+- ToC: offer header (row under header, offer col) = BoQ No. 1 description; `Jumlah` = nodes; offer No = requirement
+  No; source = `Sheet BoQ No. 2 & 41`, url, text (one per line; empty when none); status `Comply|Unverified`.
+  The row-under-header cells are written only when no header merge reaches down into them (e.g. Jumlah `I4:I5`);
+  otherwise left alone and listed in `header_skipped`.
+  Old values are always overwritten or cleared. The `<hyperlink>` on a rewritten source cell is dropped.
+- BoQ sheet: rows from header+1, template columns only. New cells take the style of the first data row's cell
+  in that column. Old-deal rows below the new BoQ are cleared (role columns only). Range growth (`<dimension>`,
+  sheet autoFilter, `_FilterDatabase`, each table `ref` + autoFilter) only when it starts at the header row; never shrinks.
+- Qty Per-Unit = qty / nodes when divisible; else empty + `per_unit_flags`. Never rounded.
+- Refuses: Low rows, empty BoQ, mapping row/komponen not in template, `boq_items` outside 1..=len, missing/zero
+  `nodes` when the template has Jumlah or Qty Per-Unit.
+- `TocReport.structure`: `xlsx_inspect::compare` of template vs output, excluding touched cells/new rows; the
+  hyperlinks/autofilter/tables/defined-names features are allowed to differ only when this fill changed them. When
+  images changed, `media` and `anchors` may differ, `parts` only for `xl/media/*`, `xl/drawings/*` (not `.vml`) and
+  `xl/worksheets/_rels/*`, and `sheet_elements` only for the ToC `<drawing>`. Comments and VML must match exactly.
+- `TocReport.images` = generated pictures; `screenshots_needed` = requirements with url/text but no BoQ items (the
+  owner pastes those screenshots in Excel).
+- Picture legibility: target 8 px glyph height on screen at 100% zoom (7 font dots x 4 px x placed/PNG width), floor
+  7 px. The Description column wraps so the PNG fits the offer cell width at that scale (min 12 chars). If the cell's
+  free band is too short, the ToC row's `ht` is raised (`customHeight="1"`, max 409 pt) and listed in `rows_raised`;
+  the structure check excludes those rows' `row_heights` entries. Anything still under 7 px is in `image_too_small`.
+- Export: `<template stem>_filled_v<N>.xlsx` next to the template (first N where neither the xlsx nor
+  `.map.json` exists), or `--out`; mapping saved as `<out stem>.map.json`. Nothing is overwritten.
+
+Real-image smoke check: 6/6 templates passed structure check. Removed 95 old pictures, inserted 59 PNGs, and
+flagged 6 URL-only rows. Comments/VML payloads matched byte-for-byte. Originals were unchanged; scratch copies
+and thumbnails were deleted. Quick Look showed two aligned, bordered tables with gray evidence images on the offer
+side. Preview shifted pictures left across a column border, including in the input workbook; verify final placement
+in Excel. Preserving existing bottom alignment places images above the text in those cells, not below.
+Legibility re-run: before 55 pictures at min 1.3 / median 7.5 px
+glyphs, 24 under 7 px; after min 7.7 / median 8.0 px, 0 under 7 px, 32 rows raised, 0 `image_too_small`, 6/6 structure pass.
+
+## Scan API (`crates/boq-core/src/scan.rs`, app flow steps 1–3)
+
+```rust
+boq_core::scan_folder(dir: &Path, include_subfolders: bool) -> Result<Vec<FoundFile>>  // read-only
+boq_core::scan::node_count(items: &[Item]) -> Option<u32>
+```
+
+`FoundFile { path, name (relative, `sub/x.pdf`), kind, reason, unreadable, error?, default_selected, summary? }`,
+`kind` = `boq | nq | po | toc | tender_spec | other` (snake_case JSON).
+`Summary { format, units (sheets / DOCX tables / PDF pages), items, high, medium, low, nodes? }`.
+
+- Skipped: `~$*` lock files, dot files/folders. Subfolders: one level only.
+- Own outputs (`*_clean_v<N>.xlsx`, `*_filled_v<N>.xlsx`, `*.map.json`, by name) are listed as `other`, unticked, not read,
+  reason `previous output of this app (not read)`.
+- Read: xlsx/xlsm/xls/xlsb/ods/csv/docx/pdf up to 100 MB. Other types are listed as `other` (or by filename), not read.
+- Classification, first hit wins: ToC header text `Spesifikasi yang dibutuhkan|diberikan|ditawarkan` → NQ header
+  `Item, Qty, Part#` (in order) + `Description` → `Purchase Order` / `Pesanan Pembelian` above the first table →
+  filename (`NQ<digits>`, `toc`, `PO`/`PO<digits>` word, `rks|kak|tor|spesifikasi|spec|spek`) → any line-item table = BoQ →
+  filename `boq|cf|bom|config` → other. `reason` says which rule fired.
+- `unreadable` = the reader failed (scanned PDF, password, corrupt); `error` holds the sentence. Kind still comes from the filename.
+- `default_selected`: readable BoQ / NQ / ToC. PO is reference only (unticked), spec and other unticked.
+- `nodes`: qty of the first non-Low `configure-to-order` / `CTO` line, else item 1 if it mentions server/node; `None` = ask.
+  The UI shows it as an editable default.
+
+## Clean export (`crates/boq-core/src/clean.rs`)
+
+```rust
+boq_core::export_clean(items: &[Item], src: &Path, out: Option<&Path>) -> Result<PathBuf>
+boq_core::clean::clean_bytes(items: &[Item]) -> Result<Vec<u8>>
+```
+
+One sheet `BoQ`: `Product # | Qty | Product Description` at B5, data from B6, no styles/tables/filters/merges
+(umya fresh file). `part_no` already has option codes stripped by the detector. Refuses any Low row or an empty list.
+Files are created with `create_new`: the next free `_clean_v<N>` is used, and an existing `--out` is an error, never overwritten.
+
+## Import API (`crates/boq-core/src/import.rs`)
+
+```rust
+boq_core::import(path: &Path) -> anyhow::Result<ImportResult>   // reads only, never writes
+boq_core::import::import_bytes(bytes: &[u8], name: &str) -> Result<ImportResult>
+```
+
+Both are pure and `Send`, so the UI can run them on a worker thread.
+
+`ImportResult { file, format, items: Vec<Item>, report: Report }`
+
+- `Item { part_no, qty, description, group_label?, source { file, sheet? | page?, row }, confidence: High|Medium|Low, reasons[] }`
+- `Report { tables[], hidden_sheets[], notes[], kept, dropped, high, medium, low }`
+- `TableReport { location, part_col, qty_col, desc_col, items, high, medium, low, blank_rows, labels[], dropped[{at, reason, text}] }`
+
+**UI contract:** a Low row must block export until the user confirms or edits it. `qty` is 0 only on Low rows; `part_no` is empty only on Low rows (`qty but no readable part number`). Every non-High row has at least one reason. Errors are plain sentences, e.g. `scanned PDF (no text layer, 2 page(s)): not supported…`, `password-protected PDF: not supported`, `unsupported file type…`.
+
+## Data flow
+
+1. `sniff`: the format comes from magic bytes, never the extension. `PK` zips are told apart by their parts (`word/document.xml` = DOCX, `xl/workbook.xml` = xlsx, `xl/workbook.bin` = xlsb, `content.xml` = ods). CFB (`D0CF11E0`) is xls, or an encrypted OOXML file when it holds `EncryptedPackage`. Then `%PDF-`, then UTF-8 text = CSV.
+2. A reader turns the file into a `Grid` of string rows:
+   - Excel (calamine): cached values. Hidden and very-hidden sheets are skipped and listed.
+   - CSV: quotes; the delimiter (`,` `;` or tab) is guessed from the first line.
+   - DOCX: top-level `w:tbl` → rows. `gridSpan` is padded and `vMerge` continuation cells are blanked. A table that does not open with a header ends the previous table.
+   - PDF (`pdf-extract` + `lopdf`): glyph positions are grouped into lines, runs (gap > 0.8 em) and words. Column bands come from the x-ranges of item lines and are mapped to the nearest header. Words are placed by band. Lines closer than 0.9 em with no new part number merge into one row (multi-line cells). Lines above the first header on each page are marked as letterhead.
+3. `detect::detect` (format-neutral, all rules in `detect.rs`):
+   - Header row = ≥2 of part/qty/desc by synonym. A repeated core field starts a side-by-side table.
+   - A table ends after 3 blank rows, at a different header, or at the sheet edge. Identical headers in PDF/DOCX are dropped as repeats (pages joined).
+   - Part column = the part-like header with the most part numbers. Fallback: the column holding part numbers on ≥ half of the rows with a qty (Medium).
+   - Qty column must not look like money (`jumlah` resolved by values). qty × unit = total is checked when one unit and one total column exist.
+   - Rows: total/subtotal and page footers are dropped. Text in the part column (or a second part-like column such as `iconid`, or a merged label row) becomes `group_label`. Option rows are dropped: blank part + `Factory …` desc, an option code alone, or the previous part plus an option suffix (3 chars separated, 3–4 glued, never containing `-`). A row with a qty but no readable part is a Low item, never dropped. Standalone `PN OPT` (3-char `OPT`) is stripped to `PN`; other short tails stay and make the row Low. Qty text with `,` or a 3-digit group (`1.000`) is Low `qty ambiguous`. Wrapped PDF Part# is joined (Medium); PDF description continuation lines are appended (Medium), also across a page break.
+
+## Choice of PDF crate
+
+`pdf-extract 0.12` (pure Rust, on `lopdf 0.42`) was chosen because:
+
+- its `OutputDev` trait exposes every glyph with a transform matrix, width and font size, which is what column detection needs;
+- it adds no native library, so the build stays one `cargo build` on macOS and Windows;
+- it is MIT-licensed;
+- `lopdf` gives a clean error for encrypted files.
+
+Pdfium would extract better from odd PDFs, but it means shipping a 5–10 MB native binary per platform. That is not worth it while PO import is best effort (owner decision 4). Panics inside pdf-extract (bad fonts) are caught and turned into errors.
+
+## Tests
+
+- `cargo test --locked`: unit tests plus `crates/boq-core/tests/import_fixtures.rs` and `tests/scan_folder.rs`
+  (synthetic deal folder `tests/fixtures/deal/`: classification, counts, node count, clean layout, versioning,
+  and source bytes + mtime unchanged).
+- Fixtures are generated by `uv run --script scripts/gen_fixtures.py` (synthetic data only) into `crates/boq-core/tests/fixtures/`. Expected JSON comes from the generator's own annotations, not from Rust output. Re-run the script after changing a layout and commit both fixtures and expected JSON.
+- Real-sample smoke runs stay local (counts only). Real files are never committed.

@@ -1,0 +1,55 @@
+{
+  "items": [
+    {
+      "part_no": "P20001-B21",
+      "qty": 1,
+      "description": "SYN Server Node",
+      "confidence": "High",
+      "group_label": "1_Server Compute"
+    },
+    {
+      "part_no": "P20002-B21",
+      "qty": 2,
+      "description": "SYN 25Gb 2p NIC",
+      "confidence": "High",
+      "group_label": "1_Server Compute"
+    },
+    {
+      "part_no": "H00001",
+      "qty": 1,
+      "description": "SYN 5Y Tech Care Essential",
+      "confidence": "High",
+      "group_label": "1_Server Compute"
+    },
+    {
+      "part_no": "HX1A2B5",
+      "qty": 1,
+      "description": "SYN 5Y Tech Care Critical",
+      "confidence": "High",
+      "group_label": "1_Server Compute"
+    },
+    {
+      "part_no": "HA114A1",
+      "qty": 1,
+      "description": "SYN Installation and Startup",
+      "confidence": "High",
+      "group_label": "1_Server Compute"
+    },
+    {
+      "part_no": "P20003-B21",
+      "qty": 4,
+      "description": "SYN 1.92TB NVMe SSD",
+      "confidence": "High",
+      "group_label": "2_Storage"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "option row (option of previous part)": 3,
+    "option row (no part number)": 1,
+    "total/subtotal row": 2
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

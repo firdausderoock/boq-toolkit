@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "part_no": "P80001-B21",
+      "qty": 3,
+      "description": "SYN Worker Server",
+      "confidence": "High",
+      "group_label": "Worker BM Hybrid"
+    },
+    {
+      "part_no": "P80002-B21",
+      "qty": 6,
+      "description": "SYN Worker CPU",
+      "confidence": "High",
+      "group_label": "Worker BM Hybrid"
+    },
+    {
+      "part_no": "P80003-B21",
+      "qty": 12,
+      "description": "SYN Worker 64GB DIMM with heat spreader",
+      "confidence": "High",
+      "group_label": "Worker BM Hybrid"
+    },
+    {
+      "part_no": "H80001",
+      "qty": 1,
+      "description": "SYN 3Y Tech Care Basic",
+      "confidence": "High",
+      "group_label": "Master Node"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {
+    "repeated header": 1,
+    "option row (option of previous part)": 2,
+    "total/subtotal row": 1
+  },
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}

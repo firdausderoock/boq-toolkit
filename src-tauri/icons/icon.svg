@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#5a9cf0"/><stop offset=".45" stop-color="#2a6fd1"/><stop offset="1" stop-color="#1a4a94"/></linearGradient>
+<radialGradient id="glow" cx=".3" cy="0" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".2"/><stop offset=".65" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+<filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#06142e" flood-opacity=".35"/></filter>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#glow)"/>
+<rect x="103" y="103" width="818" height="818" rx="182" fill="none" stroke="url(#rim)" stroke-width="6"/>
+<g filter="url(#sh)">
+<path fill="#fff" fill-opacity=".55" fill-rule="evenodd" d="M272 262H752A40 40 0 0 1 792 302V372A40 40 0 0 1 752 412H272A40 40 0 0 1 232 372V302A40 40 0 0 1 272 262ZM280 337a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM405 324H699A13 13 0 0 1 712 337A13 13 0 0 1 699 350H405A13 13 0 0 1 392 337A13 13 0 0 1 405 324ZM272 612H752A40 40 0 0 1 792 652V722A40 40 0 0 1 752 762H272A40 40 0 0 1 232 722V652A40 40 0 0 1 272 612ZM280 687a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM405 674H699A13 13 0 0 1 712 687A13 13 0 0 1 699 700H405A13 13 0 0 1 392 687A13 13 0 0 1 405 674Z"/>
+<path fill="#fff" fill-rule="evenodd" d="M272 437H752A40 40 0 0 1 792 477V547A40 40 0 0 1 752 587H272A40 40 0 0 1 232 547V477A40 40 0 0 1 272 437ZM280 512a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM405 499H699A13 13 0 0 1 712 512A13 13 0 0 1 699 525H405A13 13 0 0 1 392 512A13 13 0 0 1 405 499Z"/>
+</g>
+<circle cx="310" cy="512" r="30" fill="#3fb27f"/>
+</svg>

@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "part_no": "P70011-B21",
+      "qty": 2,
+      "description": "SYN Legacy Server",
+      "confidence": "High"
+    },
+    {
+      "part_no": "P70012-B21",
+      "qty": 1,
+      "description": "SYN Legacy PSU",
+      "confidence": "High"
+    }
+  ],
+  "hidden_sheets": [],
+  "dropped_min": {},
+  "tables": 1,
+  "error": null,
+  "notes_min": 0
+}
