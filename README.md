@@ -2,19 +2,40 @@
 
 Local macOS app for cleaning BoQs and filling side-by-side ToC templates. Tauri 2 calls `boq-core` on worker threads. No server or network permissions.
 
-## Build and run on Apple silicon
+![Files found: each file in the deal folder classified and read](docs/screenshots/2-files-found.png)
 
-```sh
-npm ci
-npm run check && npm test && npm run build
-cargo fmt --all -- --check
-cargo clippy --workspace --locked --all-targets -- -D warnings
-cargo test --workspace --locked
-npx tauri build -- --locked
-open 'target/release/bundle/macos/BoQ Toolkit.app'
-```
+<details><summary>More screenshots</summary>
 
-Node 24+ (Vite 8), Rust, and Xcode command-line tools required. Bundle is ad-hoc signed for local use, not notarized. Run `npx tauri dev` for development (localhost port 1420).
+![Step 1: select a deal folder](docs/screenshots/1-select-folder.png)
+
+</details>
+
+## Install
+
+Requirements: a Mac with Apple silicon (M1 or later).
+
+There are no prebuilt downloads yet, so build the app once from source:
+
+1. Install the tools (one time):
+   ```sh
+   xcode-select --install                                           # Xcode command-line tools
+   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # Rust
+   brew install node                                                # Node 24+ (or use nvm)
+   ```
+2. Clone and build:
+   ```sh
+   git clone https://github.com/firdausderoock/boq-toolkit.git
+   cd boq-toolkit
+   npm ci
+   npx tauri build -- --locked
+   ```
+3. Install the app:
+   ```sh
+   cp -R "target/release/bundle/macos/BoQ Toolkit.app" /Applications/
+   ```
+4. Open **BoQ Toolkit** from Applications or Spotlight. The app is ad-hoc signed, not notarized, so the first launch needs **right-click → Open**. If macOS still blocks it, go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+To update, run `git pull` and repeat steps 2 and 3.
 
 ## Use
 
@@ -27,4 +48,19 @@ Node 24+ (Vite 8), Rust, and Xcode command-line tools required. Bundle is ad-hoc
 
 For a synthetic test, copy `crates/boq-core/tests/fixtures/deal/` to a temporary folder. Replace `Compliance_SYN_rev1.xlsx` with a copy of `crates/boq-core/tests/fixtures/toc_template_j.xlsx` (the former tests classification only). Never export into tracked fixtures.
 
+## Develop
+
+```sh
+npm ci
+npm run check && npm test && npm run build
+cargo fmt --all -- --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+cargo test --workspace --locked
+npx tauri dev          # live reload on localhost:1420
+```
+
 CLI and core API: [`docs/backend.md`](docs/backend.md).
+
+## License
+
+[MIT](LICENSE)
