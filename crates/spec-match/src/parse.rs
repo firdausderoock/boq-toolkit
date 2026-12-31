@@ -1,6 +1,6 @@
 //! Bahasa tender spec lines to typed constraints. Rules only, no I/O.
 
-use crate::num::tokens;
+use crate::num::{number, tokens};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,12 +156,30 @@ pub fn parse_line(line: &str) -> Parsed {
             if let Some((o, e)) = op_in(&c[prev..t.start]) {
                 (op, expand) = (o, e);
             }
-            let (mut hi, mut end, mut unit, this_op) = (None, t.end, t.unit, op);
-            if op == Op::Range
-                && let Some(n) = toks.get(k + 1)
-            {
-                (hi, end, unit) = (n.value, n.end, unit.or(n.unit));
-                (op, k) = (Op::Eq, k + 1);
+            let (mut lo, mut hi, mut end, mut unit, mut this_op) =
+                (t.value, None, t.end, t.unit, op);
+            let next = toks.get(k + 1);
+            // the low end takes the high end's unit: `800 s/d 1.600 W`, `512 GB – 2 TB`
+            let lo_as = |n: &crate::num::Tok| match (t.unit, n.unit) {
+                (None, u) => number(&t.text, u),
+                (Some(a), Some(b)) if a != b => lo.and_then(|v| in_bytes(v, a, b)),
+                _ => lo,
+            };
+            // without `antara` the ends must rise, so `Xeon 6430 - 32 core` is not 32–6430;
+            // RAID levels (`RAID 1 - 4 GB cache`) are never a range
+            let joined = next.filter(|n| {
+                op == Op::Range
+                    || (comp != Some(Raid)
+                        && range_pair(&c[t.end..n.start], t.unit, n.unit)
+                        && lo_as(n).zip(n.value).is_some_and(|(a, b)| a < b))
+            });
+            if let Some(n) = joined {
+                lo = lo_as(n);
+                (hi, end, unit, this_op) = (n.value, n.end, n.unit.or(t.unit), Op::Range);
+                if op == Op::Range {
+                    op = Op::Eq;
+                }
+                k += 1;
             }
             k += 1;
             prev = end;
@@ -189,9 +207,9 @@ pub fn parse_line(line: &str) -> Parsed {
             };
             match unit {
                 Some(Unit::Gb) if matches!(component, Nic | Hba) => {
-                    push(&mut out, this_op, t.value.unwrap_or(f64::NAN), Unit::Gbps)
+                    push(&mut out, this_op, lo.unwrap_or(f64::NAN), Unit::Gbps)
                 }
-                Some(u) => push(&mut out, this_op, t.value.unwrap_or(f64::NAN), u),
+                Some(u) => push(&mut out, this_op, lo.unwrap_or(f64::NAN), u),
                 None if component == Raid => {
                     for lvl in t
                         .text
@@ -206,7 +224,7 @@ pub fn parse_line(line: &str) -> Parsed {
             }
         }
     }
-    out.retain(|c| c.value.is_finite());
+    out.retain(|c| c.value.is_finite() && c.value_hi.is_none_or(f64::is_finite));
     if out.is_empty() {
         Parsed::Unparsed { reason: NOT_PARSED }
     } else {
@@ -230,6 +248,28 @@ pub(crate) fn attr(c: Component, u: Unit, expand: bool) -> &'static str {
         (Year, _) => "years",
         (Count, _) => "count",
         (Level, _) => "level",
+    }
+}
+
+/// Text between two numbers that joins them into one range: `16–32 core`, `1U – 2U`, `3 s/d 5 tahun`.
+/// The high end must carry the unit, so `10 - 35 derajat` stays unparsed. `hingga` joins only a
+/// bare low end: `512 GB hingga 4 TB` keeps its "expandable to" sense.
+fn range_pair(sep: &str, a: Option<Unit>, b: Option<Unit>) -> bool {
+    let sep = sep.trim();
+    let joins = matches!(
+        sep,
+        "-" | "–" | "—" | "s/d" | "sd" | "s.d." | "s.d" | "sampai" | "sampai dengan"
+    ) || (sep == "hingga" && a.is_none());
+    let Some(b) = b else { return false };
+    joins && a.is_none_or(|a| a == b || in_bytes(1.0, a, b).is_some())
+}
+
+/// GB and TB are decimal (1 TB = 1000 GB); `None` for any other unit pair.
+fn in_bytes(v: f64, from: Unit, to: Unit) -> Option<f64> {
+    match (from, to) {
+        (Unit::Gb, Unit::Tb) => Some(v / 1000.0),
+        (Unit::Tb, Unit::Gb) => Some(v * 1000.0),
+        _ => None,
     }
 }
 

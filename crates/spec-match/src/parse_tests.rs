@@ -77,6 +77,138 @@ fn ranges() {
         "Clock prosesor antara 2,1 GHz – 3,0 GHz",
         &[(Cpu, "clock", Range, 2.1, Some(3.0), Ghz)],
     );
+    check(
+        "Prosesor antara 16 s/d 32 core",
+        &[(Cpu, "cores", Range, 16.0, Some(32.0), Core)],
+    );
+    check(
+        "Tinggi rak antara 1U – 2U",
+        &[(Rack, "height", Range, 1.0, Some(2.0), U)],
+    );
+}
+
+fn cores_16_32(line: &str) {
+    check(line, &[(Cpu, "cores", Range, 16.0, Some(32.0), Core)]);
+}
+
+#[test]
+fn range_en_dash_without_antara() {
+    cores_16_32("Prosesor 16–32 core");
+    check(
+        "Prosesor 24 – 32 core",
+        &[(Cpu, "cores", Range, 24.0, Some(32.0), Core)],
+    );
+}
+
+#[test]
+fn range_hyphen() {
+    cores_16_32("Prosesor 16-32 core");
+    cores_16_32("Prosesor 16 - 32 core");
+}
+
+#[test]
+fn range_em_dash() {
+    cores_16_32("Prosesor 16 — 32 core");
+}
+
+#[test]
+fn range_s_slash_d() {
+    check(
+        "Memori 256 s/d 512 GB",
+        &[(Memory, "capacity", Range, 256.0, Some(512.0), Gb)],
+    );
+    check(
+        "Garansi 3 s/d 5 tahun",
+        &[(Warranty, "years", Range, 3.0, Some(5.0), Year)],
+    );
+    // the bare low end is read with the high end's unit: 800, not 0.8
+    check(
+        "Power supply 800 s/d 1.600 W",
+        &[(Psu, "power", Range, 800.0, Some(1600.0), W)],
+    );
+    check(
+        "Memori 1.024 s/d 2.048 GB",
+        &[(Memory, "capacity", Range, 1024.0, Some(2048.0), Gb)],
+    );
+}
+
+#[test]
+fn range_sd() {
+    check(
+        "Memori 256GB sd 512GB",
+        &[(Memory, "capacity", Range, 256.0, Some(512.0), Gb)],
+    );
+}
+
+#[test]
+fn range_s_dot_d() {
+    check(
+        "Memori 256 GB s.d. 512 GB",
+        &[(Memory, "capacity", Range, 256.0, Some(512.0), Gb)],
+    );
+}
+
+#[test]
+fn range_sampai_is_not_expandable_to() {
+    cores_16_32("Prosesor 16 sampai 32 core");
+    cores_16_32("Prosesor 16 sampai dengan 32 core");
+    cores_16_32("Prosesor 16 hingga 32 core");
+}
+
+#[test]
+fn range_unit_on_both_ends() {
+    check(
+        "Tinggi rak 1U – 2U",
+        &[(Rack, "height", Range, 1.0, Some(2.0), U)],
+    );
+    check(
+        "Clock 2,4 GHz – 3,0 GHz",
+        &[(Cpu, "clock", Range, 2.4, Some(3.0), Ghz)],
+    );
+    // mixed byte units end in the high end's unit
+    check(
+        "Memori 512 GB – 2 TB",
+        &[(Memory, "capacity", Range, 0.512, Some(2.0), Tb)],
+    );
+    // without `antara` falling ends are not a range: the first number is a model, not a bound
+    check(
+        "Intel Xeon 6430 - 32 core",
+        &[(Cpu, "cores", Eq, 32.0, None, Core)],
+    );
+    check(
+        "RAID 1 - 4 GB cache",
+        &[
+            (Raid, "level", Eq, 1.0, None, Level),
+            (Raid, "cache", Eq, 4.0, None, Gb),
+        ],
+    );
+}
+
+#[test]
+fn range_needs_a_unit_and_keeps_hingga_expandable() {
+    assert_eq!(
+        parse_line("Suhu operasi 10 - 35 derajat"),
+        Parsed::Unparsed { reason: NOT_PARSED }
+    );
+    check(
+        "Memori 512 GB hingga 4 TB",
+        &[
+            (Memory, "capacity", Eq, 512.0, None, Gb),
+            (Memory, "max_capacity", Ge, 4.0, None, Tb),
+        ],
+    );
+    check(
+        "Memori dapat ditingkatkan hingga 4 TB",
+        &[(Memory, "max_capacity", Ge, 4.0, None, Tb)],
+    );
+    // different units are two constraints, not a range
+    check(
+        "NIC 2 port - 25 GbE",
+        &[
+            (Nic, "ports", Eq, 2.0, None, Port),
+            (Nic, "speed", Eq, 25.0, None, Gbps),
+        ],
+    );
 }
 
 #[test]

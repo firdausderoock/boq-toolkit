@@ -92,6 +92,26 @@ fn cannot_meet_shows_the_nearest_row() {
 }
 
 #[test]
+fn sampai_is_a_range_not_expandable_to() {
+    let m = run("Prosesor 16 sampai 32 core", &[]);
+    // DL901 has a 32-core and a 64-core part: only the 32-core one Meets
+    assert_eq!(skus(&on(&m, "DL901 Gen13").verdict), ["P90101-B21"]);
+    // XD905 has only 96 cores: above the range
+    let Verdict::CannotMeet { near_miss } = &on(&m, "XD905").verdict else {
+        panic!("96 cores is outside 16–32")
+    };
+    assert_eq!(near_miss.value, 96.0);
+    for r in &m.results {
+        if let Verdict::Meets { best, more } = &r.verdict {
+            assert!(
+                std::iter::once(best).chain(more).all(|c| c.value <= 32.0),
+                "{r:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn unknown_attribute_or_unparsed_line_is_unverified() {
     let m = run(
         "Garansi 3 tahun\nAkselerator dengan 4 port\nSistem operasi terbaru\nMemori minimal 512 GB",

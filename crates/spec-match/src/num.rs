@@ -93,7 +93,7 @@ fn unit_at(c: &str, mut i: usize) -> (Option<Unit>, usize) {
 }
 
 /// `2,4` and `2.4` are decimals; `1.000` is thousands except before GHz; `1.000,5` mixes both.
-fn number(t: &str, unit: Option<Unit>) -> Option<f64> {
+pub(crate) fn number(t: &str, unit: Option<Unit>) -> Option<f64> {
     let s = if t.contains('.') && t.contains(',') {
         t.replace('.', "").replace(',', ".")
     } else if t.contains('.')
