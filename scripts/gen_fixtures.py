@@ -986,9 +986,93 @@ def toc_template_short():
     wb_save(wb, "toc_template_short.xlsx")
 
 
+# ---------- spec-match: synthetic QuickSpecs-style library (invented models, SKUs and text) ----------
+LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "crates", "spec-match", "tests", "fixtures",
+                   "library")
+
+
+def spec_library():
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    shutil.rmtree(LIB, ignore_errors=True)
+    os.makedirs(LIB)
+
+    def doc(name, title, pages, sku_x, desc_x, size):
+        """pages: list of (heading, lines); line = (sku, desc), or a plain str note; None = image-only page."""
+        c = canvas.Canvas(os.path.join(LIB, name), pagesize=A4, invariant=1)
+        c.setFont("Helvetica-Bold", 18)
+        c.drawString(40, 800, title)
+        c.setFont("Helvetica", 10)
+        c.drawString(40, 780, "Synthetic QuickSpecs-style test document. All names and numbers are invented.")
+        c.showPage()
+        for page in pages:
+            if page is None:
+                from PIL import Image
+                from reportlab.lib.utils import ImageReader
+                img = Image.new("L", (400, 200), 200)
+                buf = io.BytesIO()
+                img.save(buf, "PNG")
+                c.drawImage(ImageReader(io.BytesIO(buf.getvalue())), 40, 500, 400, 200)
+                c.showPage()
+                continue
+            heading, lines = page
+            c.setFont("Helvetica-Bold", 12)
+            c.drawString(40, 800, heading)
+            c.setFont("Helvetica", size)
+            y = 776
+            for ln in lines:
+                if isinstance(ln, str):
+                    c.drawString(40, y, ln)
+                else:
+                    c.drawString(sku_x, y, ln[0])
+                    c.drawString(desc_x, y, ln[1])
+                y -= size + 6
+            c.showPage()
+        c.save()
+
+    # Intel-style: description left, SKU in a right-hand column
+    doc("syn_dl901_gen13.pdf", "SYN ProLiant DL901 Gen13", [
+        ("Processors and Memory", [
+            ("P90101-B21", "SYN Xeon-Gold 9001 2.4GHz 32-core 250W Processor Kit"),
+            ("P90102-B21", "SYN Xeon-Platinum 9002 2.8GHz 64-core 350W Processor Kit"),
+            ("P90103-B21", "SYN 64GB (1x64GB) Dual Rank x4 DDR5-5600 Registered Memory Kit"),
+            "Notes: DDR5-5600 memory runs at 4800 MT/s with 2 DIMMs per channel.",
+            "DL901 Gen13 supports up to 32 DIMM slots.",
+        ]),
+        ("Storage, Networking and Power", [
+            ("P90104-B21", "SYN 1.92TB NVMe Mixed Use SFF SSD"),
+            ("P90105-B21", "SYN Ethernet 10/25Gb 2-port SFP28 Adapter"),
+            ("P90106-B21", "SYN 1600W Flex Slot Titanium Power Supply Kit"),
+            ("R9A01A", "SYN 2U Rack Rail Kit"),
+        ]),
+    ], sku_x=470, desc_x=40, size=9)
+
+    # AMD/GPU-style: SKU first, description right; no generation in the title
+    doc("syn_xd905.pdf", "SYN Compute XD905", [
+        ("Accelerators", [
+            ("R9B01A", "SYN EPYC 9905 2.5GHz 96-core 400W Processor"),
+            ("P90201-B21", "SYN MI300X class 192GB OAM Accelerator"),
+            ("P90202-B21", "SYN H200 class 141GB PCIe Accelerator"),
+            "MI300X class accelerators need the 3000W power option.",
+            ("P90203-B21", "SYN 3000W Titanium Power Supply"),
+            ("P90204-B21", "SYN 400Gb 1-port OSFP Adapter"),
+            ("S9C01AAE", "SYN Fleet Management E-LTU"),
+        ]),
+    ], sku_x=40, desc_x=130, size=10)
+
+    # one text page, one image-only page, one more text page
+    doc("syn_ml907_gen12.pdf", "SYN ProLiant ML907 Gen12", [
+        ("Processors", [("P90301-B21", "SYN Xeon-Silver 9003 2.0GHz 16-core 150W Processor Kit")]),
+        None,
+        ("Power", [("P90302-B21", "SYN 800W Flex Slot Platinum Power Supply Kit")]),
+    ], sku_x=470, desc_x=40, size=9)
+    print("library:", sorted(os.listdir(LIB)))
+
+
 ALL = [header_row1, header_row10, col_variants, side_by_side, nine_sheets, merged_labels, xls_files, quote_docx, pdfs,
        po_jumlah, csv_file, nq_wrapped, short_tail, qty_text, desc_continued, prev_dash, qty_synonyms, part_unicode,
-       vol_capacity, letterhead_wrap, nq_pn_desc, letterhead_vary, deal_folder, toc_template, toc_template_short]
+       vol_capacity, letterhead_wrap, nq_pn_desc, letterhead_vary, deal_folder, toc_template, toc_template_short,
+       spec_library]
 
 if __name__ == "__main__":
     import sys
