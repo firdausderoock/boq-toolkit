@@ -205,8 +205,9 @@ spec_match::index_library_with(dir, cache_dir, progress: FnMut(done, total))   /
   row's product kind (first match: HBA, GPU, RAID/controller, CPU, memory, storage, power supply, NIC/adapter,
   Tech Care/warranty), not the nearest keyword, so `8GB Cache ... Storage Controller` is RAID cache and
   `3-year Warranty ... HDD` is storage. Accessory rows (cable, cord, lug, battery, capacitor, bracket, blank,
-  enablement, transceiver) and rows with no kind keep only `U` (always chassis height) and, for no-kind rows, link
-  speed (NIC). A bare `2x` is never a count. `RAID 1` on a RAID row is a level.
+  enablement, transceiver) and rows with no kind keep only `U` (always chassis height); a no-kind row with a link
+  speed is a NIC (speed and ports). Compact tables' `2p`/`4p` are ports. A bare `2x` is never a count. `RAID 1` on a
+  RAID row is a level.
 - Model-agnostic. A row is a text line with one cell that is wholly an HPE part number (boq-core `split_pn` shape,
   upper case, 3+ digits, not a model name like `DL380`) plus a text cell beside it. Cells split on gaps wider than 1 em.
   If the SKU is the first cell, the description follows it; otherwise the description comes before it. A description

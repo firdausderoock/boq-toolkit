@@ -79,17 +79,32 @@ fn attrs(lower: &str) -> Vec<Attr> {
         .iter()
         .find(|(_, ws)| !accessory && has(ws))
         .map(|&(k, _)| k);
-    tokens(lower)
-        .into_iter()
+    let toks = tokens(lower);
+    // a no-kind row with a link speed is a NIC (`BCM 57414 10/25GbE 2p`); its ports count too
+    let link = !accessory && toks.iter().any(|t| t.unit == Some(Unit::Gbps));
+    toks.into_iter()
         .filter_map(|t| {
             let level = kind == Some(Component::Raid)
                 && t.unit.is_none()
                 && lower[..t.start].trim_end().ends_with("raid");
-            let unit = if level { Some(Unit::Level) } else { t.unit };
+            // compact tables write ports as `2p` / `4p`
+            let ports = t.unit.is_none()
+                && lower.as_bytes().get(t.end) == Some(&b'p')
+                && lower
+                    .as_bytes()
+                    .get(t.end + 1)
+                    .is_none_or(|b| !b.is_ascii_alphanumeric());
+            let unit = if level {
+                Some(Unit::Level)
+            } else if ports {
+                Some(Unit::Port)
+            } else {
+                t.unit
+            };
             let (component, unit) = match (unit?, kind) {
                 (Unit::Count, _) => return None,
                 (Unit::U, _) => (Component::Rack, Unit::U),
-                (Unit::Gbps, None) if !accessory => (Component::Nic, Unit::Gbps),
+                (Unit::Gbps | Unit::Port, None) if link => (Component::Nic, unit?),
                 (Unit::Gb, Some(k @ (Component::Nic | Component::Hba))) => (k, Unit::Gbps),
                 (u, Some(k)) => (k, u),
                 _ => return None,
@@ -256,11 +271,26 @@ mod tests {
         );
         assert_eq!(
             a("BCM 57504 10/25GbE 4p SFP28 HHHL 6 3"),
-            one(Nic, "speed", 25.0, Unit::Gbps)
+            vec![
+                (Nic, "speed".into(), 25.0, Unit::Gbps),
+                (Nic, "ports".into(), 4.0, Unit::Port)
+            ]
+        );
+        assert_eq!(
+            a("HPE SN1620E 32Gb 2p FC SecureHBA"),
+            vec![
+                (Hba, "speed".into(), 32.0, Unit::Gbps),
+                (Hba, "ports".into(), 2.0, Unit::Port)
+            ]
         );
         assert_eq!(
             a("HPE Gen11 2U Bezel Kit"),
             one(Rack, "height", 2.0, Unit::U)
+        );
+        assert_eq!(
+            a("HPE USB 3.2 2-port Kit"),
+            vec![],
+            "ports with no link speed: not a NIC"
         );
         assert!(
             !a("2 High Up to 2x270 W CPU, 32x 128 GB DIMMs")

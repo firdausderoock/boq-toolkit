@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, UNIX_EPOCH};
 
 pub const CACHE_FILE: &str = "quickspecs-index.json";
-const CACHE_VERSION: u32 = 3;
+const CACHE_VERSION: u32 = 4;
 
 /// One attribute read from a row description with the spec parser's units.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
