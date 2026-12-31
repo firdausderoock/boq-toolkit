@@ -113,10 +113,21 @@ pub fn match_lines(lines: &[SpecLine], lib: &Library, platforms: &[&str], top_n:
             let vendor = (c.component == Component::Cpu && !c.equivalent_ok)
                 .then(|| vendor(&lower))
                 .flatten();
-            // one part must meet every value the line asks of that component: "4 port 25 GbE" is one card
+            // one part must meet every value the line asks of that component: "4 port 25 GbE" is one card.
+            // A line asking one attribute of the component twice names several parts
+            // ("2 port 10GbE dan 2 port 25GbE"): then only values from the same clause belong to this part.
+            let several = cs.iter().any(|a| {
+                a.component == c.component
+                    && cs
+                        .iter()
+                        .filter(|b| b.component == a.component && b.attr == a.attr)
+                        .count()
+                        > 1
+            });
             let siblings: Vec<&Constraint> = cs
                 .iter()
                 .filter(|s| s.component == c.component && s.attr != c.attr)
+                .filter(|s| !several || s.raw == c.raw)
                 .collect();
             let iface = (c.component == Component::Storage)
                 .then(|| interface(&lower))

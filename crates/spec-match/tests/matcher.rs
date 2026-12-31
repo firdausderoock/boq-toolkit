@@ -317,6 +317,85 @@ fn ssd_and_raid_cache_line_gives_no_storage_4gb_meets() {
     assert_eq!(skus(&m.results[1].verdict), ["P90401-B21"]);
 }
 
+/// Two cards in one line: each clause is its own card, so ports need not meet both speeds on one row.
+#[test]
+fn two_nic_cards_in_one_line_are_two_parts() {
+    let nic = |sku: &str, ports: f64, speed: f64| Row {
+        sku: sku.into(),
+        description: format!("SYN {speed}Gb {ports}-port Adapter"),
+        file: "a.pdf".into(),
+        page: 1,
+        raw_line: format!("SYN {speed}Gb {ports}-port Adapter {sku}"),
+        platform: "DL901 Gen13".into(),
+        attrs: vec![
+            Attr {
+                component: Component::Nic,
+                attr: "ports".into(),
+                value: ports,
+                unit: Unit::Port,
+            },
+            Attr {
+                component: Component::Nic,
+                attr: "speed".into(),
+                value: speed,
+                unit: Unit::Gbps,
+            },
+        ],
+    };
+    let with = |rows| Library {
+        rows,
+        report: lib().report.clone(),
+    };
+    let both = with(vec![
+        nic("P10002-B21", 2.0, 10.0),
+        nic("P25002-B21", 2.0, 25.0),
+        nic("P01004-B21", 4.0, 1.0),
+    ]);
+    let one_port = with(vec![nic("R20001A", 1.0, 200.0)]);
+    for (line, want) in [
+        (
+            "NIC 2 port 10GbE dan 2 port 25GbE",
+            ["P10002-B21", "P10002-B21", "P25002-B21", "P25002-B21"],
+        ),
+        (
+            "Network 4 port 1GbE, minimal 2 port 10GbE SFP+",
+            ["P01004-B21", "P01004-B21", "P10002-B21", "P10002-B21"],
+        ),
+    ] {
+        let m = match_lines(&parse(line), &both, &[], 3);
+        let best: Vec<&str> = m.results.iter().map(|r| skus(&r.verdict)[0]).collect();
+        assert_eq!(best, want, "{line}");
+        let m = match_lines(&parse(line), &one_port, &[], 3);
+        let ports: Vec<&Verdict> = m
+            .results
+            .iter()
+            .filter(|r| r.constraint.as_ref().is_some_and(|c| c.attr == "ports"))
+            .map(|r| &r.verdict)
+            .collect();
+        assert_eq!(ports.len(), 2, "{line}");
+        assert!(
+            ports
+                .iter()
+                .all(|v| matches!(v, Verdict::CannotMeet { .. })),
+            "{line}: {ports:?}"
+        );
+    }
+    // one clause is still one card: a 4-port 1Gb and a 2-port 25Gb do not make a 4-port 25Gb card
+    let m = match_lines(
+        &parse("Network adapter minimal 4 port 25 GbE SFP28"),
+        &both,
+        &[],
+        3,
+    );
+    assert!(
+        m.results
+            .iter()
+            .all(|r| matches!(r.verdict, Verdict::CannotMeet { .. })),
+        "{:#?}",
+        m.results
+    );
+}
+
 fn sample() -> Matches {
     run(
         "Prosesor minimal 2,4 GHz atau setara\nPSU min. 2000W\nSistem operasi terbaru",

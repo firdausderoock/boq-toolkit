@@ -249,7 +249,9 @@ Candidate { sku, description, platform, value, citation: Citation { file, page, 
   module (total depends on module count), a RAID level no SKU row names (levels sit in controller text), and the CPU
   vendor rule.
 - Whole-part rule: a row fits only if it also meets every other value the same line asks of that component and that
-  the row states (`4 port 25 GbE` needs one 4-port 25Gb card, not a 4-port 1Gb card plus a 2-port 25Gb card). A
+  the row states (`4 port 25 GbE` needs one 4-port 25Gb card, not a 4-port 1Gb card plus a 2-port 25Gb card). When
+  the line asks one attribute of the component twice it names several parts (`2 port 10GbE dan 2 port 25GbE`), and
+  only values from the same clause (split at `dan`, `, `, `;`, value `/` value) belong to one part. A
   storage line naming one interface (`NVMe`, `SAS`, `SATA`) only fits rows naming it. If only such partial rows fit,
   the verdict is Cannot meet with the best partial row as nearest.
 - CPU vendor rule: a line that names Intel/Xeon (or AMD/EPYC) without `setara` restricts to that vendor; a fitting row
