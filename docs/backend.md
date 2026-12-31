@@ -216,14 +216,14 @@ spec_match::index_library(dir: &Path, cache_dir: &Path) -> io::Result<Library { 
 ## Matcher (`spec_match::match_lines`)
 
 ```rust
-spec_match::match_lines(lines: &[SpecLine], lib: &Library, platform: Option<&str>, top_n: usize)
+spec_match::match_lines(lines: &[SpecLine], lib: &Library, platforms: &[&str], top_n: usize)
     -> Matches { results: Vec<MatchResult>, searched_files: Vec<String> }
 MatchResult { line, constraint: Option<Constraint>, platform: Option<String>, equivalent_ok, verdict }
 Verdict = Meets { best, more } | CannotMeet { near_miss } | Unverified { reason }   // serde tag "verdict"
 Candidate { sku, description, platform, value, citation: Citation { file, page, raw_line } }
 ```
 
-- One result per constraint per platform (platforms sorted by name). `platform` filters by exact name, case-insensitive;
+- One result per constraint per platform (platforms sorted by name). `platforms` filters by exact name, case-insensitive (empty = all);
   `searched_files` lists the files searched after the filter (files with a whole-file error excluded), so a Cannot meet
   reads as "not in these files".
 - Candidates: rows of the same component with the same attribute (TB and GB convert). Ranked by overshoot over the

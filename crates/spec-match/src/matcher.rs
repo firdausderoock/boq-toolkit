@@ -80,15 +80,11 @@ pub struct Matches {
     pub searched_files: Vec<String>,
 }
 
-/// Verdicts per spec line, constraint and platform (platforms sorted by name). `platform` filters
-/// rows by exact platform name, case-insensitive; `None` searches all. `top_n` caps Meets candidates.
-pub fn match_lines(
-    lines: &[SpecLine],
-    lib: &Library,
-    platform: Option<&str>,
-    top_n: usize,
-) -> Matches {
-    let wanted = |p: &str| platform.is_none_or(|f| f.eq_ignore_ascii_case(p));
+/// Verdicts per spec line, constraint and platform (platforms sorted by name). `platforms` filters
+/// rows by exact platform name, case-insensitive; empty searches all. `top_n` caps Meets candidates.
+pub fn match_lines(lines: &[SpecLine], lib: &Library, platforms: &[&str], top_n: usize) -> Matches {
+    let wanted =
+        |p: &str| platforms.is_empty() || platforms.iter().any(|f| f.eq_ignore_ascii_case(p));
     let searched_files = lib
         .report
         .file_info

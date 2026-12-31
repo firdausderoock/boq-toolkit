@@ -24,8 +24,8 @@ fn lib() -> &'static Library {
     })
 }
 
-fn run(spec: &str, platform: Option<&str>) -> Matches {
-    match_lines(&parse(spec), lib(), platform, 3)
+fn run(spec: &str, platforms: &[&str]) -> Matches {
+    match_lines(&parse(spec), lib(), platforms, 3)
 }
 
 fn on<'a>(m: &'a Matches, platform: &str) -> &'a MatchResult {
@@ -47,7 +47,7 @@ fn skus(v: &Verdict) -> Vec<&str> {
 
 #[test]
 fn meets_is_cited_and_ranked_by_smallest_overshoot_per_platform() {
-    let m = run("Prosesor minimal 2,4 GHz", None);
+    let m = run("Prosesor minimal 2,4 GHz", &[]);
     assert_eq!(m.searched_files.len(), 3);
     let dl = on(&m, "DL901 Gen13");
     assert_eq!(
@@ -82,7 +82,7 @@ fn meets_is_cited_and_ranked_by_smallest_overshoot_per_platform() {
 
 #[test]
 fn cannot_meet_shows_the_nearest_row() {
-    let m = run("Hot-plug redundant power supply min. 2000W", None);
+    let m = run("Hot-plug redundant power supply min. 2000W", &[]);
     let Verdict::CannotMeet { near_miss } = &on(&m, "DL901 Gen13").verdict else {
         panic!("DL901 has 1600W at most")
     };
@@ -95,7 +95,7 @@ fn cannot_meet_shows_the_nearest_row() {
 fn unknown_attribute_or_unparsed_line_is_unverified() {
     let m = run(
         "Garansi 3 tahun\nAkselerator dengan 4 port\nSistem operasi terbaru\nMemori minimal 512 GB",
-        None,
+        &[],
     );
     let reasons: Vec<(&str, &str)> = m
         .results
@@ -113,7 +113,7 @@ fn unknown_attribute_or_unparsed_line_is_unverified() {
 
 #[test]
 fn vendor_rule_setara_and_platform_filter() {
-    let strict = run("Prosesor Intel Xeon minimal 90 core", None);
+    let strict = run("Prosesor Intel Xeon minimal 90 core", &[]);
     let Verdict::Unverified { reason } = &on(&strict, "XD905").verdict else {
         panic!("EPYC under an Intel-only line is a vendor question")
     };
@@ -124,11 +124,11 @@ fn vendor_rule_setara_and_platform_filter() {
     ));
     assert!(!on(&strict, "XD905").equivalent_ok);
 
-    let setara = run("Prosesor Intel Xeon minimal 90 core atau setara", None);
+    let setara = run("Prosesor Intel Xeon minimal 90 core atau setara", &[]);
     assert_eq!(skus(&on(&setara, "XD905").verdict), ["R9B01A"]);
     assert!(on(&setara, "XD905").equivalent_ok);
 
-    let one = run("Prosesor minimal 16 core", Some("dl901 gen13"));
+    let one = run("Prosesor minimal 16 core", &["dl901 gen13", "nope"]);
     assert_eq!(one.searched_files, ["syn_dl901_gen13.pdf"]);
     assert!(
         one.results
@@ -140,7 +140,7 @@ fn vendor_rule_setara_and_platform_filter() {
 fn sample() -> Matches {
     run(
         "Prosesor minimal 2,4 GHz atau setara\nPSU min. 2000W\nSistem operasi terbaru",
-        None,
+        &[],
     )
 }
 
