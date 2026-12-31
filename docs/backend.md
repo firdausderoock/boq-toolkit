@@ -201,13 +201,18 @@ spec_match::index_library_with(dir, cache_dir, progress: FnMut(done, total))   /
 
 - Reads every `*.pdf` under `dir` (recursive, dot-files skipped) with `pdf-extract`, page by page. Never writes there.
 - `Row { sku, description, file, page, raw_line, platform, attrs }`. `file` is relative to `dir`; `page` is 1-based;
-  `attrs` = `{component, attr, value, unit}` from `parse_line(description)`, same units as the spec parser.
+  `attrs` = `{component, attr, value, unit}`, same units and attribute names as the spec parser. The component is the
+  row's product kind (first match: HBA, GPU, RAID/controller, CPU, memory, storage, power supply, NIC/adapter,
+  Tech Care/warranty), not the nearest keyword, so `8GB Cache ... Storage Controller` is RAID cache and
+  `3-year Warranty ... HDD` is storage. Accessory rows (cable, cord, lug, battery, capacitor, bracket, blank,
+  enablement, transceiver) and rows with no kind keep only `U` (always chassis height) and, for no-kind rows, link
+  speed (NIC). A bare `2x` is never a count. `RAID 1` on a RAID row is a level.
 - Model-agnostic. A row is a text line with one cell that is wholly an HPE part number (boq-core `split_pn` shape,
   upper case, 3+ digits, not a model name like `DL380`) plus a text cell beside it. Cells split on gaps wider than 1 em.
   If the SKU is the first cell, the description follows it; otherwise the description comes before it. A description
   wrapped onto a 2nd line keeps only its 1st line.
-- `platform` = first `<model> GenN` on the first readable page (`DL385 Gen11`, `DL380a Gen12`); else the first bare model
-  (`XD685`); else the file stem.
+- `platform` = first `<model> GenN` on the first of the first 3 readable pages that names a model (`DL385 Gen11`,
+  `DL380a Gen12`; a title split over cover lines still counts); else the first bare model (`XD685`); else the file stem.
 - `IndexReport { files, pages, rows, unreadable_pages: [{file, page}], ms, reindexed, file_info: [{file, platform,
   pages, rows, error}] }`. A page with no text (scanned) or one that pdf-extract fails on is listed in
   `unreadable_pages`, with no OCR. A file that will not open (corrupt, password) gets `error` and counts 0 pages.

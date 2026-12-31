@@ -1,7 +1,8 @@
 //! Text lines to SKU rows, and the platform name from a title page. Shape rules only, no page layout.
 
 use crate::index::{Attr, Row};
-use crate::parse::{Parsed, parse_line};
+use crate::num::tokens;
+use crate::parse::{Component, Unit, attr, find_word};
 use boq_core::detect::split_pn;
 
 /// A row = a line with a cell that is wholly an HPE part number plus a text cell beside it.
@@ -24,18 +25,7 @@ pub(crate) fn rows_in(cells: &[String], file: &str, page: u32, platform: &str, o
         if !description.chars().any(char::is_alphabetic) {
             continue;
         }
-        let attrs = match parse_line(&description) {
-            Parsed::Constraints(cs) => cs
-                .into_iter()
-                .map(|c| Attr {
-                    component: c.component,
-                    attr: c.attr.into(),
-                    value: c.value,
-                    unit: c.unit,
-                })
-                .collect(),
-            Parsed::Unparsed { .. } => vec![],
-        };
+        let attrs = attrs(&description.to_ascii_lowercase());
         out.push(Row {
             sku: s.clone(),
             description,
@@ -46,6 +36,72 @@ pub(crate) fn rows_in(cells: &[String], file: &str, page: u32, platform: &str, o
             attrs,
         });
     }
+}
+
+/// Accessories carry the watts, speeds or counts of the part they connect, not their own.
+const ACCESSORY: &[&str] = &[
+    "cable",
+    "cord",
+    "lug",
+    "battery",
+    "capacitor",
+    "bracket",
+    "blank",
+    "enablement",
+    "transceiver",
+];
+
+/// Product kind of a SKU row; first rule that matches wins: HBA before the generic `adapter`, RAID before `CPU`
+/// (`Virtual RAID on CPU`), storage before `warranty` (`3-year Warranty ... HDD`).
+const KINDS: &[(Component, &[&str])] = &[
+    (
+        Component::Hba,
+        &["fibre channel", "host bus adapter", "hba", "fc"],
+    ),
+    (Component::Gpu, &["accelerator", "gpu"]),
+    (Component::Raid, &["controller", "smart array", "raid"]),
+    (Component::Cpu, &["processor", "cpu"]),
+    (Component::Memory, &["memory", "dimm", "rdimm"]),
+    (Component::Storage, &["ssd", "hdd", "nvme", "drive"]),
+    (Component::Psu, &["power supply"]),
+    (Component::Nic, &["adapter", "ethernet", "nic"]),
+    (Component::Warranty, &["tech care", "care pack", "warranty"]),
+];
+
+/// Row values typed by the row's product kind, not by the nearest keyword: a `1600W ... Lug Kit` is no PSU,
+/// a `3-year ... SaaS` is no warranty, an `8GB Cache ... Controller` is RAID cache. `U` is always the chassis
+/// height; a bare `2x` is never a component count; a speed on a row with no kind word (`BCM 57414 10/25GbE`)
+/// is a NIC.
+fn attrs(lower: &str) -> Vec<Attr> {
+    let has = |ws: &[&str]| ws.iter().any(|w| find_word(lower, w).is_some());
+    let accessory = has(ACCESSORY);
+    let kind = KINDS
+        .iter()
+        .find(|(_, ws)| !accessory && has(ws))
+        .map(|&(k, _)| k);
+    tokens(lower)
+        .into_iter()
+        .filter_map(|t| {
+            let level = kind == Some(Component::Raid)
+                && t.unit.is_none()
+                && lower[..t.start].trim_end().ends_with("raid");
+            let unit = if level { Some(Unit::Level) } else { t.unit };
+            let (component, unit) = match (unit?, kind) {
+                (Unit::Count, _) => return None,
+                (Unit::U, _) => (Component::Rack, Unit::U),
+                (Unit::Gbps, None) if !accessory => (Component::Nic, Unit::Gbps),
+                (Unit::Gb, Some(k @ (Component::Nic | Component::Hba))) => (k, Unit::Gbps),
+                (u, Some(k)) => (k, u),
+                _ => return None,
+            };
+            Some(Attr {
+                component,
+                attr: attr(component, unit, false).into(),
+                value: t.value?,
+                unit,
+            })
+        })
+        .collect()
 }
 
 /// boq-core part shape, written in capitals, with 3+ digits (keeps `SFP28`, `Gen12 ASD` out); not a model name.
@@ -140,6 +196,78 @@ mod tests {
         );
         assert_eq!(p("HPE Cray XD685").as_deref(), Some("XD685"));
         assert_eq!(p("Overview only"), None);
+    }
+
+    /// Real QuickSpecs description shapes: values belong to the product kind of the row, not the nearest keyword.
+    #[test]
+    fn row_attrs_follow_the_product_kind() {
+        let a = |d: &str| -> Vec<(Component, String, f64, Unit)> {
+            attrs(&d.to_ascii_lowercase())
+                .into_iter()
+                .map(|a| (a.component, a.attr, a.value, a.unit))
+                .collect()
+        };
+        use Component::*;
+        let one = |c, at: &str, v, u| vec![(c, at.to_string(), v, u)];
+        assert_eq!(a("HPE 1600W -48VDC Power Cable Lug Kit"), vec![]);
+        assert_eq!(
+            a("HPE 96W Smart Storage Lithium-ion Battery with 145mm Cable Kit"),
+            vec![]
+        );
+        assert_eq!(
+            a("HPE Compute Ops Management Standard 3-year Upfront ProLiant SaaS"),
+            vec![]
+        );
+        assert_eq!(
+            a("HPE ProLiant DL320 Gen11 2x Type-p NVMe Cable Kit"),
+            vec![]
+        );
+        assert_eq!(
+            a("HPE 1600W Flex Slot Platinum Hot Plug Low Halogen Power Supply Kit"),
+            one(Psu, "power", 1600.0, Unit::W)
+        );
+        assert_eq!(
+            a("HPE MR408i-o Gen11 x8 Lanes 4GB Cache OCP SPDM Storage Controller"),
+            one(Raid, "cache", 4.0, Unit::Gb)
+        );
+        assert_eq!(
+            a("Intel Virtual RAID on CPU RAID 1 FIO Software for HPE"),
+            one(Raid, "level", 1.0, Unit::Level)
+        );
+        assert_eq!(
+            a(
+                "HPE 2.4TB SAS 12G Mission Critical 10K SFF BC 3-year Warranty 512e Multi Vendor HDD"
+            ),
+            vec![
+                (Storage, "capacity".into(), 2.4, Unit::Tb),
+                (Storage, "years".into(), 3.0, Unit::Year)
+            ]
+        );
+        assert_eq!(
+            a("HPE 3 Year Tech Care Essential DL380 Gen11 HW Service"),
+            one(Warranty, "years", 3.0, Unit::Year)
+        );
+        assert_eq!(
+            a("HPE SN1610Q 32Gb 2-port Fibre Channel Host Bus Adapter"),
+            vec![
+                (Hba, "speed".into(), 32.0, Unit::Gbps),
+                (Hba, "ports".into(), 2.0, Unit::Port)
+            ]
+        );
+        assert_eq!(
+            a("BCM 57504 10/25GbE 4p SFP28 HHHL 6 3"),
+            one(Nic, "speed", 25.0, Unit::Gbps)
+        );
+        assert_eq!(
+            a("HPE Gen11 2U Bezel Kit"),
+            one(Rack, "height", 2.0, Unit::U)
+        );
+        assert!(
+            !a("2 High Up to 2x270 W CPU, 32x 128 GB DIMMs")
+                .iter()
+                .any(|x| x.3 == Unit::Count),
+            "a heatsink table row: no processor count from `32x`"
+        );
     }
 
     /// Short Gen12 docs: "HPE ProLiant Compute DL360 Gen12" split over cover lines, or only in the page-2 header.

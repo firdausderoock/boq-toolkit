@@ -214,7 +214,7 @@ pub fn parse_line(line: &str) -> Parsed {
     }
 }
 
-fn attr(c: Component, u: Unit, expand: bool) -> &'static str {
+pub(crate) fn attr(c: Component, u: Unit, expand: bool) -> &'static str {
     use Unit::*;
     match (u, c) {
         (Gb | Tb, _) if expand => "max_capacity",
