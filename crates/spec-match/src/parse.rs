@@ -288,3 +288,7 @@ fn find_word(hay: &str, w: &str) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+#[path = "parse_tests.rs"]
+mod tests;

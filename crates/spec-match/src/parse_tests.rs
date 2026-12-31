@@ -1,0 +1,210 @@
+use super::*;
+use Op::*;
+use Unit::*;
+
+type Want = (Component, &'static str, Op, f64, Option<f64>, Unit);
+
+fn cs(line: &str) -> Vec<Constraint> {
+    match parse_line(line) {
+        Parsed::Constraints(c) => c,
+        u => panic!("{line:?} -> {u:?}"),
+    }
+}
+
+fn check(line: &str, want: &[Want]) {
+    let got: Vec<Want> = cs(line)
+        .iter()
+        .map(|c| (c.component, c.attr, c.op, c.value, c.value_hi, c.unit))
+        .collect();
+    assert_eq!(got, want, "{line}");
+}
+
+#[test]
+fn operators_ge() {
+    check(
+        "Prosesor min. 2 x Intel Xeon 2.4 GHz, minimal 16 core per prosesor",
+        &[
+            (Cpu, "count", Ge, 2.0, None, Count),
+            (Cpu, "clock", Ge, 2.4, None, Ghz),
+            (Cpu, "cores", Ge, 16.0, None, Core),
+        ],
+    );
+    check(
+        "Hot-plug redundant power supply min. 800W",
+        &[(Psu, "power", Ge, 800.0, None, W)],
+    );
+    check(
+        "Kapasitas memori RAM sekurang-kurangnya 256 GB",
+        &[(Memory, "capacity", Ge, 256.0, None, Gb)],
+    );
+    check(
+        "Memori 1.000 GB atau lebih",
+        &[(Memory, "capacity", Ge, 1000.0, None, Gb)],
+    );
+    check(
+        "Jumlah core prosesor minimum 32 core",
+        &[(Cpu, "cores", Ge, 32.0, None, Core)],
+    );
+}
+
+#[test]
+fn operators_le() {
+    check(
+        "Konsumsi daya PSU maks. 1.000 W",
+        &[(Psu, "power", Le, 1000.0, None, W)],
+    );
+    check(
+        "Tinggi rack tidak lebih dari 2U",
+        &[(Rack, "height", Le, 2.0, None, U)],
+    );
+    check(
+        "GPU maksimal 2 unit per server",
+        &[(Gpu, "count", Le, 2.0, None, Count)],
+    );
+}
+
+#[test]
+fn ranges() {
+    check(
+        "SSD antara 480–960 GB",
+        &[(Storage, "capacity", Range, 480.0, Some(960.0), Gb)],
+    );
+    check(
+        "Prosesor antara 24 - 32 core",
+        &[(Cpu, "cores", Range, 24.0, Some(32.0), Core)],
+    );
+    check(
+        "Clock prosesor antara 2,1 GHz – 3,0 GHz",
+        &[(Cpu, "clock", Range, 2.1, Some(3.0), Ghz)],
+    );
+}
+
+#[test]
+fn equivalent_flag() {
+    let c = cs("Kecepatan prosesor sekurang-kurangnya 2,4 GHz atau setara");
+    assert!(c[0].equivalent_ok && c[0].value == 2.4 && c[0].op == Ge);
+    assert!(cs("Intel Xeon Gold 16 core setara")[0].equivalent_ok);
+    assert!(!cs("Prosesor 16 core")[0].equivalent_ok);
+}
+
+#[test]
+fn numbers_and_decimal_units() {
+    check(
+        "Memori minimal 512 GB DDR5 ECC, dapat ditingkatkan hingga 4 TB",
+        &[
+            (Memory, "capacity", Ge, 512.0, None, Gb),
+            (Memory, "max_capacity", Ge, 4.0, None, Tb),
+        ],
+    );
+    check(
+        "Storage 8 x 2,4 TB SAS HDD 10K",
+        &[
+            (Storage, "count", Eq, 8.0, None, Count),
+            (Storage, "capacity", Eq, 2.4, None, Tb),
+        ],
+    );
+    check(
+        "Catu daya 2 x 1.600 W Titanium",
+        &[
+            (Psu, "count", Eq, 2.0, None, Count),
+            (Psu, "power", Eq, 1600.0, None, W),
+        ],
+    );
+    check(
+        "NVMe SSD 3.84 TB minimal 4 buah",
+        &[
+            (Storage, "capacity", Eq, 3.84, None, Tb),
+            (Storage, "count", Ge, 4.0, None, Count),
+        ],
+    );
+    check(
+        "Memori RAM 1.024 GB",
+        &[(Memory, "capacity", Eq, 1024.0, None, Gb)],
+    );
+    check("Prosesor 3.000 GHz", &[(Cpu, "clock", Eq, 3.0, None, Ghz)]);
+    let c = cs("Memori 64 GB");
+    assert_eq!(c[0].note, Some("decimal units: 1 TB = 1000 GB"));
+    assert_eq!(cs("PSU 800 W")[0].note, None);
+}
+
+#[test]
+fn network_and_hba() {
+    check(
+        "NIC 4 port 10GbE",
+        &[
+            (Nic, "ports", Eq, 4.0, None, Port),
+            (Nic, "speed", Eq, 10.0, None, Gbps),
+        ],
+    );
+    check(
+        "Port LAN 1 GbE sebanyak 4 port",
+        &[
+            (Nic, "speed", Eq, 1.0, None, Gbps),
+            (Nic, "ports", Eq, 4.0, None, Port),
+        ],
+    );
+    check(
+        "HBA FC 2 port 32 Gb/s",
+        &[
+            (Hba, "ports", Eq, 2.0, None, Port),
+            (Hba, "speed", Eq, 32.0, None, Gbps),
+        ],
+    );
+    check(
+        "Fibre Channel HBA minimal 16 Gb dual port",
+        &[(Hba, "speed", Ge, 16.0, None, Gbps)],
+    );
+    check(
+        "Ethernet adapter 25 Gbps minimal 2 port",
+        &[
+            (Nic, "speed", Eq, 25.0, None, Gbps),
+            (Nic, "ports", Ge, 2.0, None, Port),
+        ],
+    );
+}
+
+#[test]
+fn raid_gpu_rack_warranty() {
+    check(
+        "RAID controller mendukung RAID 0, 1, 5, 6, 10 dengan cache min. 4 GB",
+        &[
+            (Raid, "level", Eq, 0.0, None, Level),
+            (Raid, "level", Eq, 1.0, None, Level),
+            (Raid, "level", Eq, 5.0, None, Level),
+            (Raid, "level", Eq, 6.0, None, Level),
+            (Raid, "level", Eq, 10.0, None, Level),
+            (Raid, "cache", Ge, 4.0, None, Gb),
+        ],
+    );
+    check(
+        "GPU minimal 1 buah dengan memori 48 GB",
+        &[
+            (Gpu, "count", Ge, 1.0, None, Count),
+            (Gpu, "memory", Ge, 48.0, None, Gb),
+        ],
+    );
+    check("Rak 2U rackmount", &[(Rack, "height", Eq, 2.0, None, U)]);
+    check(
+        "Garansi 3 (tiga) tahun parts, labor dan onsite",
+        &[(Warranty, "years", Eq, 3.0, None, Year)],
+    );
+    check(
+        "Warranty minimal 5 tahun",
+        &[(Warranty, "years", Ge, 5.0, None, Year)],
+    );
+}
+
+#[test]
+fn unparseable_line_is_kept_unverified() {
+    let lines = parse(
+        "Penyedia wajib memberikan dukungan teknis selama masa kontrak\n\n  Memori 64 GB  \n",
+    );
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        lines[0].text,
+        "Penyedia wajib memberikan dukungan teknis selama masa kontrak"
+    );
+    assert_eq!(lines[0].parsed, Parsed::Unparsed { reason: NOT_PARSED });
+    assert_eq!(lines[1].text, "Memori 64 GB");
+    assert!(matches!(&lines[1].parsed, Parsed::Constraints(c) if c[0].raw == "Memori 64 GB"));
+}
