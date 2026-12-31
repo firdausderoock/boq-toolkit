@@ -1,5 +1,6 @@
 mod deal;
 mod preview;
+mod spec;
 #[cfg(test)]
 mod tests;
 
@@ -61,12 +62,14 @@ async fn worker<T: Send + 'static>(
         .map_err(|e| format!("{e:#}"))
 }
 
-fn data_file(app: &AppHandle) -> Result<PathBuf> {
-    Ok(app.path().app_data_dir()?.join("recent-folders.json"))
+const RECENT: &str = "recent-folders.json";
+
+fn data_file(app: &AppHandle, name: &str) -> Result<PathBuf> {
+    Ok(app.path().app_data_dir()?.join(name))
 }
 
-fn read_recent(app: &AppHandle) -> Vec<PathBuf> {
-    data_file(app)
+fn read_recent(app: &AppHandle, name: &str) -> Vec<PathBuf> {
+    data_file(app, name)
         .ok()
         .and_then(|p| fs::read(p).ok())
         .and_then(|b| serde_json::from_slice(&b).ok())
@@ -80,14 +83,14 @@ fn label(p: &Path) -> String {
         .into_owned()
 }
 
-fn remember(app: &AppHandle, folder: &Path) -> Result<()> {
-    let p = data_file(app)?;
+fn remember(app: &AppHandle, name: &str, folder: &Path) -> Result<()> {
+    let p = data_file(app, name)?;
     // Selecting the app data directory must not turn preferences into a deal-folder write.
     let dir = p.parent().context("app data directory missing")?;
     if dir.starts_with(folder) {
         return Ok(());
     }
-    let mut recent = read_recent(app);
+    let mut recent = read_recent(app, name);
     recent.retain(|r| r != folder);
     recent.insert(0, folder.to_owned());
     recent.truncate(5);
@@ -100,7 +103,7 @@ fn remember(app: &AppHandle, folder: &Path) -> Result<()> {
 
 #[tauri::command]
 async fn recent(app: AppHandle) -> Result<Vec<String>, String> {
-    worker(move || Ok(read_recent(&app).iter().map(|p| label(p)).collect())).await
+    worker(move || Ok(read_recent(&app, RECENT).iter().map(|p| label(p)).collect())).await
 }
 
 #[derive(Serialize)]
@@ -129,7 +132,7 @@ async fn scan_folder(
                 Some(p) => p.into_path()?,
                 None => return Ok(None),
             },
-            "recent" => read_recent(&app)
+            "recent" => read_recent(&app, RECENT)
                 .get(index.context("no recent folder selected")?)
                 .cloned()
                 .context("recent folder no longer listed")?,
@@ -154,7 +157,7 @@ async fn scan_folder(
             };
             Ok(())
         })?;
-        let warning = remember(&app, &folder)
+        let warning = remember(&app, RECENT, &folder)
             .err()
             .map(|_| "Could not save recent folder.".into());
         Ok(Some(Scanned {
@@ -281,6 +284,7 @@ async fn show_in_finder(app: AppHandle) -> Result<(), String> {
 fn main() {
     tauri::Builder::default()
         .manage(State::default())
+        .manage(spec::SpecState::default())
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
             let app = window.app_handle();
@@ -298,7 +302,14 @@ fn main() {
             prepare,
             preview_sheets,
             export_files,
-            show_in_finder
+            show_in_finder,
+            spec::spec_recent,
+            spec::spec_index,
+            spec::spec_query,
+            spec::spec_load_file,
+            spec::spec_copy_tsv,
+            spec::copy_text,
+            spec::spec_save_xlsx
         ])
         .run(tauri::generate_context!())
         .expect("BoQ Toolkit failed to start");

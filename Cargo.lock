@@ -328,6 +328,7 @@ dependencies = [
  "calamine",
  "serde",
  "serde_json",
+ "spec-match",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

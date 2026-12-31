@@ -14,6 +14,7 @@ boq-core.workspace = true
 calamine.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+spec-match = { path = "../crates/spec-match" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 
