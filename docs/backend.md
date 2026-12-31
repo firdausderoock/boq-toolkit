@@ -212,3 +212,38 @@ spec_match::index_library(dir: &Path, cache_dir: &Path) -> io::Result<Library { 
 - Fixtures: `uv run --script scripts/gen_fixtures.py spec_library` writes 3 synthetic PDFs to
   `crates/spec-match/tests/fixtures/library/`: an Intel-style file with the SKU on the right, an AMD/GPU-style file with
   the SKU first and no generation, and one file with an image-only page.
+
+## Matcher (`spec_match::match_lines`)
+
+```rust
+spec_match::match_lines(lines: &[SpecLine], lib: &Library, platform: Option<&str>, top_n: usize)
+    -> Matches { results: Vec<MatchResult>, searched_files: Vec<String> }
+MatchResult { line, constraint: Option<Constraint>, platform: Option<String>, equivalent_ok, verdict }
+Verdict = Meets { best, more } | CannotMeet { near_miss } | Unverified { reason }   // serde tag "verdict"
+Candidate { sku, description, platform, value, citation: Citation { file, page, raw_line } }
+```
+
+- One result per constraint per platform (platforms sorted by name). `platform` filters by exact name, case-insensitive;
+  `searched_files` lists the files searched after the filter (files with a whole-file error excluded), so a Cannot meet
+  reads as "not in these files".
+- Candidates: rows of the same component with the same attribute (TB and GB convert). Ranked by overshoot over the
+  bound (exact fit first), then by the shorter source line, then SKU. `Meets` holds up to `top_n` (min 1).
+- `Citation` has private fields and `Citation::new` refuses an empty file, page 0 or a blank line, so a Meets cannot
+  exist without a citation.
+- Cannot meet = rows have the attribute but none fits; `near_miss` is the closest. Unverified reasons: `not parsed`,
+  `no <component> rows in the searched files`, `no <component> <attr> value found`, a memory total above the largest
+  module (total depends on module count), and the CPU vendor rule.
+- CPU vendor rule: a line that names Intel/Xeon (or AMD/EPYC) without `setara` restricts to that vendor; a fitting row
+  of the other vendor gives Unverified with its SKU, not Cannot meet. With `setara`, or with no vendor named, both count.
+  Row vendor comes from description words (Xeon/Intel, EPYC/AMD).
+
+## Export (`spec_match::{to_tsv, to_xlsx}`)
+
+- Columns: Spec line | Parsed constraint | Platform | SKU | Description | Verdict | Source (file p.N) | Source line.
+  One row per Meets candidate, near-miss or Unverified result. No price column; rows carry no prices.
+- `to_tsv`: header + rows, tab-separated, `\n` ends. Whitespace in cells collapses to one space; a cell starting with
+  `= + - @` gets a leading `'` so Excel pastes it as text.
+- `to_xlsx(m, path)`: writes `<stem>_v<N>.xlsx` next to `path`, first free N, and returns it; `path` itself is never
+  written. Sheet `Spec match`: searched files at B2, headers at B5, data from B6, plain cells. Bytes go to a dot temp
+  file (boq-core `clean::write_new`), then a hard link claims the final name, which fails if it exists. No overwrite
+  and no partial file under the final name.

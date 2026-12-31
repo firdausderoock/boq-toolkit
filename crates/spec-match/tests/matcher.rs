@@ -1,0 +1,201 @@
+//! Matcher + export on the synthetic library from `scripts/gen_fixtures.py spec_library`.
+
+use calamine::{Data, Reader, Xlsx, open_workbook};
+use spec_match::export::{HEADERS, table};
+use spec_match::{
+    Citation, Library, MatchResult, Matches, Verdict, index_library, match_lines, parse, to_tsv,
+    to_xlsx,
+};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join("spec-match-tests").join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn lib() -> &'static Library {
+    static L: OnceLock<Library> = OnceLock::new();
+    L.get_or_init(|| {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/library");
+        index_library(&dir, &tmp("match-cache")).unwrap()
+    })
+}
+
+fn run(spec: &str, platform: Option<&str>) -> Matches {
+    match_lines(&parse(spec), lib(), platform, 3)
+}
+
+fn on<'a>(m: &'a Matches, platform: &str) -> &'a MatchResult {
+    m.results
+        .iter()
+        .find(|r| r.platform.as_deref() == Some(platform))
+        .unwrap_or_else(|| panic!("no result for {platform}: {:#?}", m.results))
+}
+
+fn skus(v: &Verdict) -> Vec<&str> {
+    match v {
+        Verdict::Meets { best, more } => std::iter::once(best)
+            .chain(more)
+            .map(|c| c.sku.as_str())
+            .collect(),
+        _ => panic!("not Meets: {v:?}"),
+    }
+}
+
+#[test]
+fn meets_is_cited_and_ranked_by_smallest_overshoot_per_platform() {
+    let m = run("Prosesor minimal 2,4 GHz", None);
+    assert_eq!(m.searched_files.len(), 3);
+    let dl = on(&m, "DL901 Gen13");
+    assert_eq!(
+        skus(&dl.verdict),
+        ["P90101-B21", "P90102-B21"],
+        "exact fit first"
+    );
+    let Verdict::Meets { best, .. } = &dl.verdict else {
+        unreachable!()
+    };
+    let c = &best.citation;
+    assert_eq!((c.file(), c.page()), ("syn_dl901_gen13.pdf", 2));
+    assert_eq!(
+        c.raw_line(),
+        "SYN Xeon-Gold 9001 2.4GHz 32-core 250W Processor Kit P90101-B21"
+    );
+    // no vendor named: AMD is not excluded
+    assert_eq!(skus(&on(&m, "XD905").verdict), ["R9B01A"]);
+    // ML907 only has a 2.0 GHz part
+    let Verdict::CannotMeet { near_miss } = &on(&m, "ML907 Gen12").verdict else {
+        panic!("ML907 should be Cannot meet")
+    };
+    assert_eq!(
+        (near_miss.sku.as_str(), near_miss.value),
+        ("P90301-B21", 2.0)
+    );
+
+    assert!(Citation::new("", 1, "x").is_none());
+    assert!(Citation::new("a.pdf", 0, "x").is_none());
+    assert!(Citation::new("a.pdf", 1, "  ").is_none());
+}
+
+#[test]
+fn cannot_meet_shows_the_nearest_row() {
+    let m = run("Hot-plug redundant power supply min. 2000W", None);
+    let Verdict::CannotMeet { near_miss } = &on(&m, "DL901 Gen13").verdict else {
+        panic!("DL901 has 1600W at most")
+    };
+    assert_eq!(near_miss.sku, "P90106-B21");
+    assert_eq!(near_miss.citation.page(), 3);
+    assert_eq!(skus(&on(&m, "XD905").verdict), ["P90203-B21"]);
+}
+
+#[test]
+fn unknown_attribute_or_unparsed_line_is_unverified() {
+    let m = run(
+        "Garansi 3 tahun\nAkselerator dengan 4 port\nSistem operasi terbaru\nMemori minimal 512 GB",
+        None,
+    );
+    let reasons: Vec<(&str, &str)> = m
+        .results
+        .iter()
+        .map(|r| match &r.verdict {
+            Verdict::Unverified { reason } => (r.line.as_str(), reason.as_str()),
+            v => panic!("{}: {v:?}", r.line),
+        })
+        .collect();
+    assert_eq!(reasons[0].1, "no warranty rows in the searched files");
+    assert_eq!(reasons[1].1, "no gpu ports value found");
+    assert_eq!(reasons[2].1, "not parsed");
+    assert!(reasons[3].1.contains("depends on the module count"));
+}
+
+#[test]
+fn vendor_rule_setara_and_platform_filter() {
+    let strict = run("Prosesor Intel Xeon minimal 90 core", None);
+    let Verdict::Unverified { reason } = &on(&strict, "XD905").verdict else {
+        panic!("EPYC under an Intel-only line is a vendor question")
+    };
+    assert!(reason.contains("R9B01A"), "{reason}");
+    assert!(matches!(
+        on(&strict, "DL901 Gen13").verdict,
+        Verdict::CannotMeet { .. }
+    ));
+    assert!(!on(&strict, "XD905").equivalent_ok);
+
+    let setara = run("Prosesor Intel Xeon minimal 90 core atau setara", None);
+    assert_eq!(skus(&on(&setara, "XD905").verdict), ["R9B01A"]);
+    assert!(on(&setara, "XD905").equivalent_ok);
+
+    let one = run("Prosesor minimal 16 core", Some("dl901 gen13"));
+    assert_eq!(one.searched_files, ["syn_dl901_gen13.pdf"]);
+    assert!(
+        one.results
+            .iter()
+            .all(|r| r.platform.as_deref() == Some("DL901 Gen13"))
+    );
+}
+
+fn sample() -> Matches {
+    run(
+        "Prosesor minimal 2,4 GHz atau setara\nPSU min. 2000W\nSistem operasi terbaru",
+        None,
+    )
+}
+
+#[test]
+fn tsv_round_trips() {
+    let m = sample();
+    let tsv = to_tsv(&m);
+    let back: Vec<Vec<&str>> = tsv.lines().map(|l| l.split('\t').collect()).collect();
+    assert_eq!(back[0], HEADERS);
+    let rows = table(&m);
+    assert_eq!(back.len(), rows.len() + 1);
+    for (b, r) in back[1..].iter().zip(&rows) {
+        assert_eq!(b, r);
+    }
+    assert!(tsv.contains("cpu clock >= 2.4 GHZ (setara OK)"));
+    assert!(tsv.contains("Cannot meet (nearest shown)"));
+    let lower = tsv.to_lowercase();
+    assert!(
+        ["price", "harga", "cost", "usd", "idr"]
+            .iter()
+            .all(|w| !lower.contains(w))
+    );
+}
+
+#[test]
+fn xlsx_headers_at_b5_versioned_never_overwritten() {
+    let dir = tmp("xlsx");
+    let m = sample();
+    let target = dir.join("spec.xlsx");
+    std::fs::write(dir.join("spec_v1.xlsx"), b"keep").unwrap();
+    let a = to_xlsx(&m, &target).unwrap();
+    let b = to_xlsx(&m, &target).unwrap();
+    assert_eq!(a, dir.join("spec_v2.xlsx"));
+    assert_eq!(b, dir.join("spec_v3.xlsx"));
+    assert_eq!(std::fs::read(dir.join("spec_v1.xlsx")).unwrap(), b"keep");
+    assert!(!target.exists(), "the given path itself is never written");
+    let names: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names.len(), 3, "no temp file left: {names:?}");
+
+    let mut x: Xlsx<_> = open_workbook(&a).unwrap();
+    let r = x.worksheet_range("Spec match").unwrap();
+    let cell = |row: u32, col: u32| match r.get_value((row, col)) {
+        Some(Data::String(s)) => s.clone(),
+        _ => String::new(),
+    };
+    // calamine is 0-based: B5 = (4, 1)
+    let head: Vec<String> = (1..=8).map(|c| cell(4, c)).collect();
+    assert_eq!(head, HEADERS);
+    assert_eq!(cell(4, 0), "", "nothing in column A");
+    let rows = table(&m);
+    for (i, row) in rows.iter().enumerate() {
+        let got: Vec<String> = (1..=8).map(|c| cell(5 + i as u32, c)).collect();
+        assert_eq!(&got, row);
+    }
+}
