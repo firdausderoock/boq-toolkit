@@ -3406,10 +3406,13 @@ dependencies = [
 name = "spec-match"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "boq-core",
+ "calamine",
  "pdf-extract",
  "serde",
  "serde_json",
+ "umya-spreadsheet",
 ]
 
 [[package]]

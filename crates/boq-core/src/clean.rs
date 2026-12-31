@@ -66,7 +66,7 @@ pub fn export_clean(items: &[Item], src: &Path, out: Option<&Path>) -> Result<Pa
 }
 
 /// `Ok(None)` when the file already exists.
-pub(crate) fn write_new(p: &Path, bytes: &[u8]) -> Result<Option<()>> {
+pub fn write_new(p: &Path, bytes: &[u8]) -> Result<Option<()>> {
     let mut f = match OpenOptions::new().write(true).create_new(true).open(p) {
         Ok(f) => f,
         Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(None),

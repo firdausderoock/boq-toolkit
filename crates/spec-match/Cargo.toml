@@ -10,3 +10,8 @@ boq-core.workspace = true
 pdf-extract = "0.12"
 serde.workspace = true
 serde_json.workspace = true
+anyhow.workspace = true
+umya-spreadsheet.workspace = true
+
+[dev-dependencies]
+calamine.workspace = true
