@@ -75,10 +75,15 @@ const KINDS: &[(Component, &[&str])] = &[
 fn attrs(lower: &str) -> Vec<Attr> {
     let has = |ws: &[&str]| ws.iter().any(|w| find_word(lower, w).is_some());
     let accessory = has(ACCESSORY);
-    let kind = KINDS
-        .iter()
-        .find(|(_, ws)| !accessory && has(ws))
-        .map(|&(k, _)| k);
+    // `NVMe` on an adapter is a protocol (`NVMe-oF Offload Adapter`, `12Gb NVMe 2-port Adapter`), never a drive:
+    // with Ethernet it is a NIC, otherwise it has no kind (its `12Gb` is no capacity and no network speed)
+    let kind = if accessory {
+        None
+    } else if has(&["adapter"]) && has(&["nvme"]) {
+        has(&["ethernet", "nic"]).then_some(Component::Nic)
+    } else {
+        KINDS.iter().find(|(_, ws)| has(ws)).map(|&(k, _)| k)
+    };
     let toks = tokens(lower);
     // a no-kind row with a link speed is a NIC (`BCM 57414 10/25GbE 2p`); its ports count too
     let link = !accessory && toks.iter().any(|t| t.unit == Some(Unit::Gbps));
@@ -287,6 +292,26 @@ mod tests {
             a("HPE Gen11 2U Bezel Kit"),
             one(Rack, "height", 2.0, Unit::U)
         );
+        let nic = |gbps, ports| {
+            vec![
+                (Nic, "speed".into(), gbps, Unit::Gbps),
+                (Nic, "ports".into(), ports, Unit::Port),
+            ]
+        };
+        assert_eq!(
+            a("NVIDIA Ethernet 100Gb 2-port NVMe-oF Offload Adapter for HPE"),
+            nic(100.0, 2.0),
+            "NVMe-oF is a protocol: a NIC, not a 100 GB drive"
+        );
+        assert_eq!(
+            a("NVIDIA Ethernet 10/25Gb 2-port SFP28 NVMe-oF Crypto Adapter for HPE"),
+            nic(25.0, 2.0)
+        );
+        assert_eq!(
+            a("HPE DL385 Gen10 Plus 12Gb NVMe 2-port Adapter"),
+            vec![],
+            "an NVMe adapter with no Ethernet: no drive capacity, no NIC speed"
+        );
         assert_eq!(
             a("HPE USB 3.2 2-port Kit"),
             vec![],
@@ -336,5 +361,52 @@ mod tests {
             page(&[&["DL360 Gen12"]]),
         ];
         assert_eq!(platform_of(&late), None, "only the first 3 readable pages");
+    }
+
+    /// Real DL320 Gen12 rows: a boot-drive line must cite the 480GB boot device, never an NVMe-oF NIC.
+    #[test]
+    fn boot_drive_line_never_cites_an_nvme_adapter() {
+        use crate::index::{FileInfo, IndexReport, Library};
+        use crate::matcher::{Verdict, match_lines};
+        let mut rows = vec![];
+        for line in [
+            "NVIDIA Ethernet 100Gb 2-port NVMe-oF Offload Adapter for HPE R8M41A",
+            "NVIDIA Ethernet 10/25Gb 2-port SFP28 NVMe-oF Crypto Adapter for HPE S2A69A",
+            "HPE DL385 Gen10 Plus 12Gb NVMe 2-port Adapter P25527-B21",
+            "HPE NS204i-u v2 480GB NVMe Hot Plug Boot Optimized Storage Device P78279-B21",
+        ] {
+            let (d, s) = line.rsplit_once(' ').unwrap();
+            rows_in(&[d.into(), s.into()], "a.pdf", 1, "DL320 Gen12", &mut rows);
+        }
+        let report = IndexReport {
+            files: 1,
+            pages: 1,
+            rows: rows.len(),
+            unreadable_pages: vec![],
+            ms: 0,
+            reindexed: 1,
+            file_info: vec![FileInfo {
+                file: "a.pdf".into(),
+                platform: "DL320 Gen12".into(),
+                pages: 1,
+                rows: rows.len(),
+                error: None,
+            }],
+        };
+        let lib = Library { rows, report };
+        for (spec, want) in [
+            ("Boot drive NVMe minimal 64 GB", "P78279-B21"),
+            ("SSD minimal 20 GB", "P78279-B21"),
+        ] {
+            let m = match_lines(&crate::parse(spec), &lib, &[], 3);
+            let Verdict::Meets { best, more } = &m.results[0].verdict else {
+                panic!("{spec}: {:?}", m.results)
+            };
+            assert_eq!(best.sku, want, "{spec}");
+            assert!(
+                more.iter().all(|c| !c.description.contains("Adapter")),
+                "{spec}: {more:?}"
+            );
+        }
     }
 }
