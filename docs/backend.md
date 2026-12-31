@@ -242,7 +242,12 @@ Candidate { sku, description, platform, value, citation: Citation { file, page, 
   exist without a citation.
 - Cannot meet = rows have the attribute but none fits; `near_miss` is the closest. Unverified reasons: `not parsed`,
   `no <component> rows in the searched files`, `no <component> <attr> value found`, a memory total above the largest
-  module (total depends on module count), and the CPU vendor rule.
+  module (total depends on module count), a RAID level no SKU row names (levels sit in controller text), and the CPU
+  vendor rule.
+- Whole-part rule: a row fits only if it also meets every other value the same line asks of that component and that
+  the row states (`4 port 25 GbE` needs one 4-port 25Gb card, not a 4-port 1Gb card plus a 2-port 25Gb card). A
+  storage line naming one interface (`NVMe`, `SAS`, `SATA`) only fits rows naming it. If only such partial rows fit,
+  the verdict is Cannot meet with the best partial row as nearest.
 - CPU vendor rule: a line that names Intel/Xeon (or AMD/EPYC) without `setara` restricts to that vendor; a fitting row
   of the other vendor gives Unverified with its SKU, not Cannot meet. With `setara`, or with no vendor named, both count.
   Row vendor comes from description words (Xeon/Intel, EPYC/AMD).

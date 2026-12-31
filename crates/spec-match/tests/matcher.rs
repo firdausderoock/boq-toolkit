@@ -3,8 +3,8 @@
 use calamine::{Data, Reader, Xlsx, open_workbook};
 use spec_match::export::{HEADERS, table};
 use spec_match::{
-    Citation, Library, MatchResult, Matches, Verdict, index_library, match_lines, parse, to_tsv,
-    to_xlsx,
+    Attr, Citation, Component, Library, MatchResult, Matches, Row, Unit, Verdict, index_library,
+    match_lines, parse, to_tsv, to_xlsx,
 };
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -135,6 +135,82 @@ fn vendor_rule_setara_and_platform_filter() {
             .iter()
             .all(|r| r.platform.as_deref() == Some("DL901 Gen13"))
     );
+}
+
+#[test]
+fn one_part_must_meet_the_whole_line() {
+    // DL901 has only a 25Gb 2-port card: its 2 ports do not make a 100 GbE line Meets
+    let m = run("NIC minimal 2 port 100 GbE", &["DL901 Gen13"]);
+    for r in &m.results {
+        let Verdict::CannotMeet { near_miss } = &r.verdict else {
+            panic!("{:?}: {:?}", r.constraint, r.verdict)
+        };
+        assert_eq!(near_miss.sku, "P90105-B21");
+    }
+    // XD905's 400Gb card has 1 port: speed alone fits, the card does not
+    let m = run("NIC minimal 2 port 100 GbE", &["XD905"]);
+    assert!(
+        m.results
+            .iter()
+            .all(|r| matches!(r.verdict, Verdict::CannotMeet { .. })),
+        "{:#?}",
+        m.results
+    );
+    // a named interface must be on the row
+    let sata = run("SSD SATA minimal 1 TB", &["DL901 Gen13"]);
+    assert!(matches!(
+        sata.results[0].verdict,
+        Verdict::CannotMeet { .. }
+    ));
+    let nvme = run("SSD NVMe minimal 1 TB", &["DL901 Gen13"]);
+    assert_eq!(skus(&nvme.results[0].verdict), ["P90104-B21"]);
+}
+
+#[test]
+fn raid_level_missing_from_sku_rows_is_unverified_not_cannot_meet() {
+    let row = |sku: &str, desc: &str, attrs: Vec<Attr>| Row {
+        sku: sku.into(),
+        description: desc.into(),
+        file: "a.pdf".into(),
+        page: 1,
+        raw_line: format!("{desc} {sku}"),
+        platform: "DL901 Gen13".into(),
+        attrs,
+    };
+    let raid = |attr: &str, value, unit| Attr {
+        component: Component::Raid,
+        attr: attr.into(),
+        value,
+        unit,
+    };
+    let lib = Library {
+        rows: vec![
+            row(
+                "S9Q19A",
+                "SYN Virtual RAID on CPU RAID 1",
+                vec![raid("level", 1.0, Unit::Level)],
+            ),
+            row(
+                "P90401-B21",
+                "SYN 8GB Cache Storage Controller",
+                vec![raid("cache", 8.0, Unit::Gb)],
+            ),
+        ],
+        report: lib().report.clone(),
+    };
+    let m = match_lines(
+        &parse("RAID controller mendukung RAID 1, 5 dengan cache min. 4 GB"),
+        &lib,
+        &[],
+        3,
+    );
+    let v: Vec<&Verdict> = m.results.iter().map(|r| &r.verdict).collect();
+    assert_eq!(skus(v[0]), ["S9Q19A"]);
+    let Verdict::Unverified { reason } = v[1] else {
+        panic!("RAID 5: {:?}", v[1])
+    };
+    assert!(reason.contains("RAID 5"), "{reason}");
+    assert_eq!(skus(v[2]), ["P90401-B21"]);
 }
 
 fn sample() -> Matches {

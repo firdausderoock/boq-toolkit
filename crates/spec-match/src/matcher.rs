@@ -110,6 +110,14 @@ pub fn match_lines(lines: &[SpecLine], lib: &Library, platforms: &[&str], top_n:
             let vendor = (c.component == Component::Cpu && !c.equivalent_ok)
                 .then(|| vendor(&lower))
                 .flatten();
+            // one part must meet every value the line asks of that component: "4 port 25 GbE" is one card
+            let siblings: Vec<&Constraint> = cs
+                .iter()
+                .filter(|s| s.component == c.component && s.attr != c.attr)
+                .collect();
+            let iface = (c.component == Component::Storage)
+                .then(|| interface(&lower))
+                .flatten();
             let mut by_platform: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
             for r in rows
                 .iter()
@@ -136,7 +144,12 @@ pub fn match_lines(lines: &[SpecLine], lib: &Library, platforms: &[&str], top_n:
                 );
             }
             for (p, rs) in by_platform {
-                push(Some(p), verdict(c, &rs, vendor, top_n.max(1)));
+                let need = Need {
+                    siblings: &siblings,
+                    vendor,
+                    iface,
+                };
+                push(Some(p), verdict(c, &rs, &need, top_n.max(1)));
             }
         }
     }
@@ -146,9 +159,19 @@ pub fn match_lines(lines: &[SpecLine], lib: &Library, platforms: &[&str], top_n:
     }
 }
 
-fn verdict(c: &Constraint, rows: &[&Row], vendor: Option<&str>, top_n: usize) -> Verdict {
+/// What a fitting row must also satisfy beyond the constraint itself.
+struct Need<'a> {
+    /// Other values the same line asks of the same component; a row that states one of them must meet it.
+    siblings: &'a [&'a Constraint],
+    vendor: Option<&'static str>,
+    /// Storage interface the line names (`nvme`, `sas`, `sata`); the row description must name it too.
+    iface: Option<&'static str>,
+}
+
+fn verdict(c: &Constraint, rows: &[&Row], need: &Need, top_n: usize) -> Verdict {
+    let vendor = need.vendor;
     // (overshoot or miss distance, raw line length = citation clarity, candidate)
-    let (mut fits, mut misses, mut other_vendor) = (vec![], vec![], vec![]);
+    let (mut fits, mut misses, mut partial, mut other_vendor) = (vec![], vec![], vec![], vec![]);
     for r in rows {
         let Some(citation) = Citation::new(&r.file, r.page, &r.raw_line) else {
             continue;
@@ -172,11 +195,15 @@ fn verdict(c: &Constraint, rows: &[&Row], vendor: Option<&str>, top_n: usize) ->
         };
         // shorter source line = clearer citation
         let clarity = r.raw_line.len();
+        let lower = r.description.to_ascii_lowercase();
         // a miss is a miss whatever the vendor; a fit from the other vendor is only a vendor question
-        let other =
-            vendor.is_some_and(|v| self::vendor(&r.description.to_ascii_lowercase()) != Some(v));
+        let other = vendor.is_some_and(|v| self::vendor(&lower) != Some(v));
+        let whole = need.siblings.iter().all(|s| sibling_ok(s, r))
+            && need.iface.is_none_or(|i| find_word(&lower, i).is_some());
         if miss > 0.0 {
             misses.push((miss, clarity, cand));
+        } else if !whole {
+            partial.push((over, clarity, cand));
         } else if other {
             other_vendor.push(cand.sku);
         } else {
@@ -212,8 +239,40 @@ fn verdict(c: &Constraint, rows: &[&Row], vendor: Option<&str>, top_n: usize) ->
                 unit(c.unit)
             ))
         }
+        // controller SKU rows rarely name their RAID levels; the levels sit in the controller text
+        _ if c.component == Component::Raid && c.attr == "level" => unverified(&format!(
+            "no SKU row names RAID {}; check the controller's supported RAID levels in the QuickSpecs text",
+            c.value
+        )),
         Some(near_miss) => Verdict::CannotMeet { near_miss },
-        None => unverified(&format!("no {} {} value found", name(c.component), c.attr)),
+        // rows meet this value but miss another part of the line: nearest is the best of those
+        None => match rank(partial).next() {
+            Some(near_miss) => Verdict::CannotMeet { near_miss },
+            None => unverified(&format!("no {} {} value found", name(c.component), c.attr)),
+        },
+    }
+}
+
+/// `true` when the row does not state the sibling's attribute, or one of its values meets it.
+fn sibling_ok(s: &Constraint, r: &Row) -> bool {
+    let vs: Vec<f64> = r
+        .attrs
+        .iter()
+        .filter(|a| a.component == s.component && a.attr == s.attr)
+        .filter_map(|a| in_unit(a.value, a.unit, s.unit))
+        .collect();
+    vs.is_empty() || vs.iter().any(|&v| score(s, v).0 == 0.0)
+}
+
+/// The one storage interface a line names; `None` when it names none or several (`SAS/SATA`).
+fn interface(lower: &str) -> Option<&'static str> {
+    let named: Vec<&str> = ["nvme", "sas", "sata"]
+        .into_iter()
+        .filter(|w| find_word(lower, w).is_some())
+        .collect();
+    match named[..] {
+        [one] => Some(one),
+        _ => None,
     }
 }
 
