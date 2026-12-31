@@ -3,14 +3,14 @@
 
 use crate::parse::{Component, Unit};
 use crate::pdf_text;
-use crate::rows::{platform, rows_in};
+use crate::rows::{platform_of, rows_in};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, UNIX_EPOCH};
 
 pub const CACHE_FILE: &str = "quickspecs-index.json";
-const CACHE_VERSION: u32 = 1;
+const CACHE_VERSION: u32 = 2;
 
 /// One attribute read from a row description with the spec parser's units.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -214,7 +214,7 @@ fn index_file(path: &Path, key: &str, mtime_ns: u64, size: u64) -> Entry {
         }
     };
     e.pages = u32::try_from(pages.len()).unwrap_or(u32::MAX);
-    if let Some(p) = pages.iter().flatten().next().and_then(|l| platform(l)) {
+    if let Some(p) = platform_of(&pages) {
         e.platform = p;
     }
     for (n, page) in (1..).zip(&pages) {

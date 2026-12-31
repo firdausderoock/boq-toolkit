@@ -61,8 +61,14 @@ fn sku(cell: &str) -> Option<String> {
     })
 }
 
+/// Platform from the first of the first 3 readable pages that names one: a cover set as an image or
+/// with only a tagline still gets the model from the next page's running header.
+pub(crate) fn platform_of(pages: &[crate::pdf_text::Page]) -> Option<String> {
+    pages.iter().flatten().take(3).find_map(|l| platform(l))
+}
+
 /// First `DL380a Gen11`-style model + generation on the page; else the first bare model (`XD685`).
-pub(crate) fn platform(lines: &[Vec<String>]) -> Option<String> {
+fn platform(lines: &[Vec<String>]) -> Option<String> {
     let words: Vec<&str> = lines
         .iter()
         .flatten()
@@ -134,5 +140,43 @@ mod tests {
         );
         assert_eq!(p("HPE Cray XD685").as_deref(), Some("XD685"));
         assert_eq!(p("Overview only"), None);
+    }
+
+    /// Short Gen12 docs: "HPE ProLiant Compute DL360 Gen12" split over cover lines, or only in the page-2 header.
+    #[test]
+    fn platform_from_compute_title_or_next_page_header() {
+        let page = |ls: &[&[&str]]| {
+            Some(
+                ls.iter()
+                    .map(|l| l.iter().map(|c| c.to_string()).collect())
+                    .collect(),
+            )
+        };
+        let cover = page(&[
+            &["QuickSpecs"],
+            &["HPE ProLiant"],
+            &["Compute DL360"],
+            &["Gen12"],
+        ]);
+        assert_eq!(platform_of(&[cover]).as_deref(), Some("DL360 Gen12"));
+        let pages = [
+            None,
+            page(&[
+                &["QuickSpecs"],
+                &["Have feedback on QuickSpecs? We're listening"],
+            ]),
+            page(&[
+                &["QuickSpecs", "HPE ProLiant Compute DL360 Gen12"],
+                &["Overview"],
+            ]),
+        ];
+        assert_eq!(platform_of(&pages).as_deref(), Some("DL360 Gen12"));
+        let late = [
+            page(&[&["a"]]),
+            page(&[&["b"]]),
+            page(&[&["c"]]),
+            page(&[&["DL360 Gen12"]]),
+        ];
+        assert_eq!(platform_of(&late), None, "only the first 3 readable pages");
     }
 }
