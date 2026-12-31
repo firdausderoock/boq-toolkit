@@ -327,6 +327,166 @@ fn raid_gpu_rack_warranty() {
 }
 
 #[test]
+fn dan_splits_and_rebinds_each_part() {
+    check(
+        "SSD minimal 960 GB dan RAID cache minimal 4 GB",
+        &[
+            (Storage, "capacity", Ge, 960.0, None, Gb),
+            (Raid, "cache", Ge, 4.0, None, Gb),
+        ],
+    );
+    check(
+        "Power supply minimal 800 W dan garansi 3 tahun",
+        &[
+            (Psu, "power", Ge, 800.0, None, W),
+            (Warranty, "years", Ge, 3.0, None, Year),
+        ],
+    );
+    check(
+        "Garansi 3 tahun dan power supply minimal 800 W",
+        &[
+            (Warranty, "years", Eq, 3.0, None, Year),
+            (Psu, "power", Ge, 800.0, None, W),
+        ],
+    );
+    check(
+        "Prosesor minimal 2,4 GHz dan minimal 16 core",
+        &[
+            (Cpu, "clock", Ge, 2.4, None, Ghz),
+            (Cpu, "cores", Ge, 16.0, None, Core),
+        ],
+    );
+    // no component word in the clause: the unit picks it, never the previous clause's component
+    check(
+        "Power supply minimal 800 W, 3 tahun",
+        &[
+            (Psu, "power", Ge, 800.0, None, W),
+            (Warranty, "years", Eq, 3.0, None, Year),
+        ],
+    );
+    check(
+        "Garansi 3 tahun, 800 W",
+        &[
+            (Warranty, "years", Eq, 3.0, None, Year),
+            (Psu, "power", Eq, 800.0, None, W),
+        ],
+    );
+    // `antara X dan Y` stays one range; `hingga` does not carry over `dan`
+    check(
+        "SSD antara 480 dan 960 GB",
+        &[(Storage, "capacity", Range, 480.0, Some(960.0), Gb)],
+    );
+    check(
+        "Memori hingga 4 TB dan SSD 960 GB",
+        &[
+            (Memory, "max_capacity", Ge, 4.0, None, Tb),
+            (Storage, "capacity", Eq, 960.0, None, Gb),
+        ],
+    );
+}
+
+#[test]
+fn turbo_clock_is_not_a_base_clock() {
+    let base = |line| check(line, &[(Cpu, "clock", Ge, 2.4, None, Ghz)]);
+    base("Prosesor min. 2,4 GHz / 3,8 GHz turbo");
+    base("Prosesor min. 2,4 GHz (turbo 3,8 GHz)");
+    base("Prosesor min. 2,4 GHz, max turbo 3,8 GHz");
+    base("Prosesor min. 2,4 GHz / boost 3,8 GHz");
+    // turbo-only line: Unverified, never a base-clock constraint
+    assert_eq!(
+        parse_line("Prosesor turbo boost 3,8 GHz"),
+        Parsed::Unparsed { reason: NOT_PARSED }
+    );
+    // `/` between two values with units is two clauses; inside `10/25 GbE` or `Gb/s` it is not
+    check(
+        "Prosesor min. 2,4 GHz / 16 core",
+        &[
+            (Cpu, "clock", Ge, 2.4, None, Ghz),
+            (Cpu, "cores", Ge, 16.0, None, Core),
+        ],
+    );
+    check(
+        "NIC 10/25 GbE 2 port",
+        &[
+            (Nic, "speed", Eq, 25.0, None, Gbps),
+            (Nic, "ports", Eq, 2.0, None, Port),
+        ],
+    );
+}
+
+#[test]
+fn maksimal_memory_after_minimal_is_expandable_to() {
+    check(
+        "Memori minimal 256 GB maksimal 2 TB",
+        &[
+            (Memory, "capacity", Ge, 256.0, None, Gb),
+            (Memory, "max_capacity", Ge, 2.0, None, Tb),
+        ],
+    );
+    check(
+        "Memori minimal 256 GB, maks. 2 TB",
+        &[
+            (Memory, "capacity", Ge, 256.0, None, Gb),
+            (Memory, "max_capacity", Ge, 2.0, None, Tb),
+        ],
+    );
+    // alone it is still a cap; other components keep `maksimal` as ≤
+    check(
+        "Memori maksimal 2 TB",
+        &[(Memory, "capacity", Le, 2.0, None, Tb)],
+    );
+    check(
+        "Prosesor minimal 2.4 GHz, maksimal 270 W TDP",
+        &[
+            (Cpu, "clock", Ge, 2.4, None, Ghz),
+            (Cpu, "power", Le, 270.0, None, W),
+        ],
+    );
+}
+
+#[test]
+fn operator_symbols() {
+    let ge = |line| check(line, &[(Cpu, "clock", Ge, 2.4, None, Ghz)]);
+    ge("Prosesor ≥ 2,4 GHz");
+    ge("Prosesor >= 2,4 GHz");
+    ge("Prosesor ≥2,4 GHz");
+    let le = |line| check(line, &[(Psu, "power", Le, 1600.0, None, W)]);
+    le("Power supply ≤ 1.600 W");
+    le("Power supply <= 1.600 W");
+}
+
+#[test]
+fn spelled_processor_count() {
+    check(
+        "Prosesor minimal 2 (dua) prosesor",
+        &[(Cpu, "count", Ge, 2.0, None, Count)],
+    );
+    check(
+        "Jumlah prosesor minimal 2 (dua) prosesor, masing-masing minimal 16 (enam belas) core",
+        &[
+            (Cpu, "count", Ge, 2.0, None, Count),
+            (Cpu, "cores", Ge, 16.0, None, Core),
+        ],
+    );
+    check(
+        "Prosesor minimal 2 (dua) buah",
+        &[(Cpu, "count", Ge, 2.0, None, Count)],
+    );
+    check(
+        "Server dengan memori 512 GB dan 2 processor",
+        &[
+            (Memory, "capacity", Eq, 512.0, None, Gb),
+            (Cpu, "count", Eq, 2.0, None, Count),
+        ],
+    );
+    // a model number before `processor` is not a count
+    check(
+        "Intel Xeon 6430 processor 32 core",
+        &[(Cpu, "cores", Eq, 32.0, None, Core)],
+    );
+}
+
+#[test]
 fn unparseable_line_is_kept_unverified() {
     let lines = parse(
         "Penyedia wajib memberikan dukungan teknis selama masa kontrak\n\n  Memori 64 GB  \n",

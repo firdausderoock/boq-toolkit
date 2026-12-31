@@ -152,15 +152,21 @@ pub fn parse_line(line: &str) -> Parsed {
     let equivalent_ok = find_word(&lower, "setara").is_some();
     let mut comp = None;
     let mut out = Vec::new();
-    for (cs, ce) in clauses(&lower) {
+    let (mut op, mut expand) = (Op::Eq, false);
+    for (cs, ce, fresh) in clauses(&lower) {
         let c = &lower[cs..ce];
         let raw = line[cs..ce].trim().to_string();
+        // each `dan` part names its own component; `minimal` carries over `dan` and `/`, `hingga` does not
         comp = first_component(c).or(comp);
+        if fresh || expand {
+            (op, expand) = (Op::Eq, false);
+        }
         let toks = tokens(c);
-        let (mut op, mut expand, mut prev, mut k) = (Op::Eq, false, 0, 0);
+        let (mut prev, mut k) = (0, 0);
         while k < toks.len() {
             let t = &toks[k];
-            if let Some((o, e)) = op_in(&c[prev..t.start]) {
+            let before = &c[prev..t.start];
+            if let Some((o, e)) = op_in(before) {
                 (op, expand) = (o, e);
             }
             let (mut lo, mut hi, mut end, mut unit, mut this_op) =
@@ -197,8 +203,33 @@ pub fn parse_line(line: &str) -> Parsed {
             } else {
                 this_op
             };
+            // `2,4 GHz / 3,8 GHz turbo`, `(turbo 3,8 GHz)`: a turbo clock is not a base-clock constraint
+            if unit == Some(Unit::Ghz) && turbo(before, after, k == toks.len()) {
+                continue;
+            }
             let Some(component) = comp.or(unit.and_then(fallback)) else {
                 continue;
+            };
+            let component = unit.map_or(component, |u| rebind(component, u));
+            // `2 (dua) prosesor` is a CPU count whatever the clause names; `EPYC 9354 processor` is a model
+            let component = if unit == Some(Unit::Count) && cpu_word(&c[t.start..end]) {
+                if lo.is_some_and(|v| v > 8.0) {
+                    continue;
+                }
+                Cpu
+            } else {
+                component
+            };
+            // `Memori minimal 256 GB maksimal 2 TB`: the upper value is how far it expands, not a cap
+            let (this_op, expand) = if component == Memory
+                && this_op == Op::Le
+                && matches!(unit, Some(Unit::Gb | Unit::Tb))
+                && out.iter().any(|c: &Constraint| {
+                    c.component == Memory && c.attr == "capacity" && c.op == Op::Ge
+                }) {
+                (Op::Ge, true)
+            } else {
+                (this_op, expand)
             };
             let push = |out: &mut Vec<Constraint>, op, value, unit| {
                 out.push(Constraint {
@@ -298,6 +329,33 @@ fn fallback(u: Unit) -> Option<Component> {
     }
 }
 
+/// A unit that cannot belong to the clause's component moves to its own: years on a PSU, W on a warranty.
+fn rebind(c: Component, u: Unit) -> Component {
+    use Unit::*;
+    let fits = match u {
+        Year => matches!(c, Warranty | Storage),
+        W => matches!(c, Psu | Cpu | Gpu),
+        Ghz | Core => matches!(c, Cpu | Gpu),
+        U => c == Rack,
+        _ => true,
+    };
+    if fits { c } else { fallback(u).unwrap_or(c) }
+}
+
+/// `turbo`/`boost` between the previous value and this clock (`(turbo 3,8 GHz)`), or right after the
+/// clause's last clock (`3,8 GHz turbo`). `2,4 GHz turbo boost` alone is skipped too: Unverified, never base 2.4.
+fn turbo(before: &str, after: &str, last: bool) -> bool {
+    let named = |s: &str| ["turbo", "boost"].iter().any(|w| find_word(s, w).is_some());
+    let a = after.trim_start();
+    named(before) || (last && (a.starts_with("turbo") || a.starts_with("boost")))
+}
+
+fn cpu_word(s: &str) -> bool {
+    ["prosesor", "processor", "cpu"]
+        .iter()
+        .any(|w| find_word(s, w).is_some())
+}
+
 fn first_component(c: &str) -> Option<Component> {
     let hit = COMPONENTS
         .iter()
@@ -307,25 +365,72 @@ fn first_component(c: &str) -> Option<Component> {
         .or_else(|| find_word(c, "port").map(|_| Nic))
 }
 
+const SYMBOLS: &[(&str, Op)] = &[(">=", Op::Ge), ("≥", Op::Ge), ("<=", Op::Le), ("≤", Op::Le)];
+
 fn op_in(ctx: &str) -> Option<(Op, bool)> {
-    OPS.iter()
-        .filter_map(|&(w, o, e)| find_word(ctx, w).map(|p| (p, o, e)))
+    let words = OPS
+        .iter()
+        .filter_map(|&(w, o, e)| find_word(ctx, w).map(|p| (p, o, e)));
+    let symbols = SYMBOLS
+        .iter()
+        .filter_map(|&(s, o)| ctx.rfind(s).map(|p| (p, o, false)));
+    words
+        .chain(symbols)
         .max_by_key(|&(p, ..)| p)
         .map(|(_, o, e)| (o, e))
 }
 
-/// Splits on `;` and on `,` followed by whitespace (a bare `2,4` is a decimal comma).
-fn clauses(s: &str) -> Vec<(usize, usize)> {
+/// (start, end, fresh operator scope). `;` and `,` + whitespace (a bare `2,4` is a decimal comma) open a
+/// fresh scope. `dan`/`and` (not in `antara X dan Y`) and `/` with a value and unit on both sides
+/// (`2,4 GHz / 3,8 GHz`, not `10/25 GbE` or `s/d`) split too but keep the operator.
+fn clauses(s: &str) -> Vec<(usize, usize, bool)> {
     let b = s.as_bytes();
-    let mut out = Vec::new();
-    let mut st = 0;
-    for (i, &ch) in b.iter().enumerate() {
-        if ch == b';' || (ch == b',' && b.get(i + 1).is_some_and(u8::is_ascii_whitespace)) {
-            out.push((st, i));
-            st = i + 1;
+    let toks = tokens(s);
+    let slash = |i: usize| {
+        let a = toks.iter().rev().find(|t| t.end <= i);
+        let z = toks.iter().find(|t| t.start > i);
+        a.zip(z).is_some_and(|(a, z)| {
+            a.unit.is_some()
+                && z.unit.is_some()
+                && s[a.end..i].trim().is_empty()
+                && s[i + 1..z.start].trim().is_empty()
+        })
+    };
+    // (position, separator length, fresh scope after it)
+    let mut cuts: Vec<(usize, usize, bool)> = b
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &ch)| match ch {
+            b';' => Some((i, 1, true)),
+            b',' if b.get(i + 1).is_some_and(u8::is_ascii_whitespace) => Some((i, 1, true)),
+            b'/' if slash(i) => Some((i, 1, false)),
+            _ => None,
+        })
+        .chain(
+            ["dan", "and"]
+                .iter()
+                .flat_map(|w| find_words(s, w).map(|p| (p, 3, false))),
+        )
+        .collect();
+    cuts.sort_unstable();
+    // `antara 480 dan 960 GB`: a `dan` right after the first range end joins, it does not split
+    let range_dan = |st: usize, i: usize| {
+        find_word(&s[st..i], "antara").is_some_and(|a| {
+            toks.iter()
+                .filter(|t| t.start > st + a && t.end <= i)
+                .count()
+                == 1
+        })
+    };
+    let (mut out, mut st, mut fresh) = (Vec::new(), 0, true);
+    for (i, len, f) in cuts {
+        if len == 3 && range_dan(st, i) {
+            continue;
         }
+        out.push((st, i, fresh));
+        (st, fresh) = (i + len, f);
     }
-    out.push((st, b.len()));
+    out.push((st, b.len(), fresh));
     out
 }
 
@@ -343,18 +448,17 @@ fn spaced_thousands(s: &str) -> bool {
 
 /// First match of `w` in `hay` with no letter or digit on either side.
 pub(crate) fn find_word(hay: &str, w: &str) -> Option<usize> {
+    find_words(hay, w).next()
+}
+
+/// Every match of `w` in `hay` with no letter or digit on either side.
+fn find_words<'a>(hay: &'a str, w: &'a str) -> impl Iterator<Item = usize> + 'a {
     let b = hay.as_bytes();
-    let mut from = 0;
-    while let Some(i) = hay[from..].find(w) {
-        let (s, e) = (from + i, from + i + w.len());
-        if (s == 0 || !b[s - 1].is_ascii_alphanumeric())
-            && b.get(e).is_none_or(|c| !c.is_ascii_alphanumeric())
-        {
-            return Some(s);
-        }
-        from = s + 1;
-    }
-    None
+    hay.match_indices(w).map(|(s, _)| s).filter(move |&s| {
+        (s == 0 || !b[s - 1].is_ascii_alphanumeric())
+            && b.get(s + w.len())
+                .is_none_or(|c| !c.is_ascii_alphanumeric())
+    })
 }
 
 #[cfg(test)]

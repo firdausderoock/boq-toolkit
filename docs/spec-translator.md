@@ -41,9 +41,13 @@ The footer under the results lists the files that were searched. Read **Cannot m
 - **No pricing.** Prices, costs and margins are never read or written.
 - **Rules parser.** Lines are read with fixed Bahasa and English keywords: component words (prosesor, memori,
   SSD/NVMe, RAID, NIC/LAN, HBA/FC, GPU, PSU/catu daya, rak/U, garansi), operators (min./minimal/sekurang-kurangnya/
-  atau lebih, maks./maksimal/tidak lebih dari, setara), ranges (`antara X–Y`, `X–Y`, `X - Y`, `X — Y`, `X s/d Y`,
+  atau lebih, maks./maksimal/tidak lebih dari, `≥`/`>=`/`≤`/`<=`, setara), ranges (`antara X–Y`, `X–Y`, `X - Y`, `X — Y`, `X s/d Y`,
   `sd`, `s.d.`, `sampai (dengan)`, unit on one or both ends; without `antara` the ends must rise) and units.
-  `hingga 4 TB` alone means expandable to. Free-form
+  `hingga 4 TB` alone means expandable to, and so does `maksimal 2 TB` memory after a `minimal` value
+  (`Memori minimal 256 GB maksimal 2 TB`). A line splits at `;`, `, `, `dan` and at a `/` between two values with
+  units; each part names its own component, and a unit that cannot belong to it moves to its own (`3 tahun` is
+  warranty, `800 W` is PSU). A turbo/boost clock is skipped, never read as base clock. `2 (dua) prosesor` is a CPU
+  count. Free-form
   sentences without a number and a unit are Unverified "not parsed".
 - **Cannot meet = not in this library.** It does not mean HPE has no such option. Add the right QuickSpecs and
   re-index.

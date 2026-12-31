@@ -260,6 +260,63 @@ fn raid_level_missing_from_sku_rows_is_unverified_not_cannot_meet() {
     assert_eq!(skus(v[2]), ["P90401-B21"]);
 }
 
+/// `dan` splits the line: the 4 GB is RAID cache, so a 12 GB storage row cannot meet a storage ≥ 4 GB.
+#[test]
+fn ssd_and_raid_cache_line_gives_no_storage_4gb_meets() {
+    let row = |sku: &str, desc: &str, attrs: Vec<Attr>| Row {
+        sku: sku.into(),
+        description: desc.into(),
+        file: "a.pdf".into(),
+        page: 1,
+        raw_line: format!("{desc} {sku}"),
+        platform: "DL901 Gen13".into(),
+        attrs,
+    };
+    let at = |component, attr: &str, value| Attr {
+        component,
+        attr: attr.into(),
+        value,
+        unit: Unit::Gb,
+    };
+    let lib = Library {
+        rows: vec![
+            // how the NVMe adapter was indexed before the row fix: a 12 GB "drive"
+            row(
+                "P25527-B21",
+                "SYN 12Gb NVMe 2-port Adapter",
+                vec![at(Component::Storage, "capacity", 12.0)],
+            ),
+            row(
+                "P90401-B21",
+                "SYN 4GB Cache Storage Controller",
+                vec![at(Component::Raid, "cache", 4.0)],
+            ),
+        ],
+        report: lib().report.clone(),
+    };
+    let m = match_lines(
+        &parse("SSD minimal 960 GB dan RAID cache minimal 4 GB"),
+        &lib,
+        &[],
+        3,
+    );
+    let got: Vec<(Component, &str, f64)> = m
+        .results
+        .iter()
+        .filter_map(|r| r.constraint.as_ref())
+        .map(|c| (c.component, c.attr, c.value))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (Component::Storage, "capacity", 960.0),
+            (Component::Raid, "cache", 4.0)
+        ]
+    );
+    assert!(matches!(m.results[0].verdict, Verdict::CannotMeet { .. }));
+    assert_eq!(skus(&m.results[1].verdict), ["P90401-B21"]);
+}
+
 fn sample() -> Matches {
     run(
         "Prosesor minimal 2,4 GHz atau setara\nPSU min. 2000W\nSistem operasi terbaru",
