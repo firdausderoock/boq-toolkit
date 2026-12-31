@@ -48,6 +48,15 @@ To update, run `git pull` and repeat steps 2 and 3.
 
 For a synthetic test, copy `crates/boq-core/tests/fixtures/deal/` to a temporary folder. Replace `Compliance_SYN_rev1.xlsx` with a copy of `crates/boq-core/tests/fixtures/toc_template_j.xlsx` (the former tests classification only). Never export into tracked fixtures.
 
+### Spec Translator
+
+Switch to **Spec Translator** at the top of the sidebar. It is separate from the BoQ flow.
+
+1. **Choose folder…** with the QuickSpecs PDFs you downloaded. The app indexes every PDF in it (subfolders too) and shows files, platforms, pages, rows, unreadable pages and the time taken. The index is cached per folder in `~/Library/Application Support/app.boq-toolkit.desktop/spec-index/`, so only changed PDFs are read again; **Re-index** picks up new or changed files. Recent libraries are kept in `recent-spec-libraries.json` in the same folder.
+2. Paste spec lines (one requirement per line) or **Load from file…** (DOCX, PDF, XLSX/XLS/ODS, CSV; review the loaded lines before matching). **Find candidates** or ⌘↩ runs the match.
+3. Narrow the **Platforms** if needed. **Spec lines** lists each parsed constraint per platform with up to 3 candidates, a verdict (Meets, Cannot meet with the nearest option, Unverified with the reason; a `setara` tag when the line accepts an equivalent) and the source file, page and line. Click a source to copy it. **Compare platforms** shows spec lines × platforms with the worst verdict per cell, to see which server fits the tender.
+4. **Copy TSV** pastes into Excel; **Save XLSX…** writes a new `<name>_vN.xlsx` and never overwrites. Cannot meet means "not in this library", not "HPE can't". No prices are read or written. Scanned pages are listed, not OCR'd.
+
 ## Develop
 
 ```sh

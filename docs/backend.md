@@ -125,7 +125,11 @@ Files are created with `create_new`: the next free `_clean_v<N>` is used, and an
 ```rust
 boq_core::import(path: &Path) -> anyhow::Result<ImportResult>   // reads only, never writes
 boq_core::import::import_bytes(bytes: &[u8], name: &str) -> Result<ImportResult>
+boq_core::import::text_lines(path: &Path) -> Result<Vec<String>>   // free text for spec lines
 ```
+
+`text_lines` gives one line per sheet row, PDF line, DOCX paragraph or DOCX table row (cells joined by a space), blank
+lines dropped. Same format sniffing and errors as `import` (scanned PDF, password).
 
 Both are pure and `Send`, so the UI can run them on a worker thread.
 
@@ -192,6 +196,7 @@ spec_match::parse_line(line: &str) -> Parsed::Constraints(Vec<Constraint>) | Par
 
 ```rust
 spec_match::index_library(dir: &Path, cache_dir: &Path) -> io::Result<Library { rows: Vec<Row>, report: IndexReport }>
+spec_match::index_library_with(dir, cache_dir, progress: FnMut(done, total))   // same, reports before each file and at the end
 ```
 
 - Reads every `*.pdf` under `dir` (recursive, dot-files skipped) with `pdf-extract`, page by page. Never writes there.
