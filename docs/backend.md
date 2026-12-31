@@ -186,3 +186,29 @@ spec_match::parse_line(line: &str) -> Parsed::Constraints(Vec<Constraint>) | Par
 - Units: `gb`/`tb` (decimal, `note` says so), `ghz`, `core`, `w`, `gbps` (GbE, Gb/s, Gbps; `Gb` on NIC/HBA), `u`, `port`,
   `year` (tahun), `count` (`x`, buah, unit), `level` (RAID levels 0/1/5/6/10/50/60).
 - Numbers: `2,4` = `2.4` = 2.4; `1.000` = 1000 (3-digit groups) except before GHz; `1.000,5` = 1000.5.
+- Component words also include `accelerator`/`akselerator` (GPU) and `adapter` (NIC), for QuickSpecs descriptions.
+
+## QuickSpecs index (`spec_match::index_library`)
+
+```rust
+spec_match::index_library(dir: &Path, cache_dir: &Path) -> io::Result<Library { rows: Vec<Row>, report: IndexReport }>
+```
+
+- Reads every `*.pdf` under `dir` (recursive, dot-files skipped) with `pdf-extract`, page by page. Never writes there.
+- `Row { sku, description, file, page, raw_line, platform, attrs }`. `file` is relative to `dir`; `page` is 1-based;
+  `attrs` = `{component, attr, value, unit}` from `parse_line(description)`, same units as the spec parser.
+- Model-agnostic. A row is a text line with one cell that is wholly an HPE part number (boq-core `split_pn` shape,
+  upper case, 3+ digits, not a model name like `DL380`) plus a text cell beside it. Cells split on gaps wider than 1 em.
+  If the SKU is the first cell, the description follows it; otherwise the description comes before it. A description
+  wrapped onto a 2nd line keeps only its 1st line.
+- `platform` = first `<model> GenN` on the first readable page (`DL385 Gen11`, `DL380a Gen12`); else the first bare model
+  (`XD685`); else the file stem.
+- `IndexReport { files, pages, rows, unreadable_pages: [{file, page}], ms, reindexed, file_info: [{file, platform,
+  pages, rows, error}] }`. A page with no text (scanned) or one that pdf-extract fails on is listed in
+  `unreadable_pages`, with no OCR. A file that will not open (corrupt, password) gets `error` and counts 0 pages.
+- Cache: `cache_dir/quickspecs-index.json`, keyed by relative path with mtime (ns) + size. Only changed files are read
+  again, entries for deleted files are dropped, and a missing, corrupt or old-version cache triggers a full re-index.
+  The file is written to a `.tmp` first and then renamed.
+- Fixtures: `uv run --script scripts/gen_fixtures.py spec_library` writes 3 synthetic PDFs to
+  `crates/spec-match/tests/fixtures/library/`: an Intel-style file with the SKU on the right, an AMD/GPU-style file with
+  the SKU first and no generation, and one file with an image-only page.
