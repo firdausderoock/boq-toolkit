@@ -147,6 +147,9 @@ fn cache_reuse_change_and_delete() {
     assert!(cache.join(spec_match::index::CACHE_FILE).is_file());
 
     let second = index_library(&lib, &cache).unwrap();
+    let mut ticks = vec![];
+    spec_match::index_library_with(&lib, &cache, |d, t| ticks.push((d, t))).unwrap();
+    assert_eq!(ticks, [(0, 3), (1, 3), (2, 3), (3, 3)]);
     assert_eq!(
         second.report.reindexed, 0,
         "unchanged files come from the cache"

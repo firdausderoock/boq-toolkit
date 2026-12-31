@@ -291,6 +291,14 @@ fn top_tables<'a>(n: &'a Node, out: &mut Vec<&'a Node>) {
 }
 
 fn cell_text(tc: &Node) -> String {
+    tc.all("p")
+        .iter()
+        .map(|p| para_text(p))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn para_text(p: &Node) -> String {
     fn runs(n: &Node, s: &mut String) {
         for c in &n.children {
             match c.name.as_str() {
@@ -301,15 +309,51 @@ fn cell_text(tc: &Node) -> String {
             }
         }
     }
-    tc.all("p")
-        .iter()
-        .map(|p| {
-            let mut s = String::new();
-            runs(p, &mut s);
-            s
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    let mut s = String::new();
+    runs(p, &mut s);
+    s
+}
+
+/// Free text for spec lines: one line per sheet row, PDF line, DOCX paragraph or DOCX table row
+/// (cells joined by a space). Blank lines are dropped. Reads only.
+pub fn text_lines(path: &Path) -> Result<Vec<String>> {
+    let bytes = std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+    let join = |cells: &[String]| {
+        let parts: Vec<&str> = cells
+            .iter()
+            .map(|c| c.trim())
+            .filter(|c| !c.is_empty())
+            .collect();
+        parts.join(" ")
+    };
+    let mut out = Vec::new();
+    if sniff(&bytes)? == Format::Docx {
+        let mut src = String::new();
+        zip::ZipArchive::new(Cursor::new(&bytes))?
+            .by_name("word/document.xml")?
+            .read_to_string(&mut src)
+            .context("word/document.xml unreadable")?;
+        fn walk(n: &Node, out: &mut Vec<Vec<String>>) {
+            for c in &n.children {
+                match c.name.as_str() {
+                    "p" => out.push(vec![para_text(c)]),
+                    "tbl" => out.extend(
+                        c.kids("tr")
+                            .map(|tr| tr.kids("tc").map(cell_text).collect()),
+                    ),
+                    _ => walk(c, out),
+                }
+            }
+        }
+        let mut rows = Vec::new();
+        walk(&xml::parse(&src), &mut rows);
+        out.extend(rows.iter().map(|r| join(r)));
+    } else {
+        let (_, grid) = read(&bytes, "")?;
+        out.extend(grid.rows.iter().map(|r| join(&r.cells)));
+    }
+    out.retain(|l| !l.is_empty());
+    Ok(out)
 }
 
 // ---------- PDF ----------
@@ -682,5 +726,21 @@ mod tests {
     fn csv_quotes_and_delimiters() {
         let g = csv(b"\xef\xbb\xbfPN;Qty;Desc\r\n\"P1-B21\";2;\"a; \"\"b\"\"\"\n");
         assert_eq!(g.rows[1].cells, ["P1-B21", "2", "a; \"b\""]);
+    }
+
+    #[test]
+    fn text_lines_from_docx_csv_and_pdf() {
+        let fx = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let docx = text_lines(&fx.join("quote.docx")).unwrap();
+        assert!(
+            docx.len() > 3
+                && docx
+                    .iter()
+                    .all(|l| !l.trim().is_empty() && !l.contains('\t'))
+        );
+        let csv = text_lines(&fx.join("items.csv")).unwrap();
+        assert!(!csv.is_empty());
+        assert!(text_lines(&fx.join("quote_multipage.pdf")).unwrap().len() > 3);
+        assert!(text_lines(&fx.join("scanned.pdf")).is_err());
     }
 }

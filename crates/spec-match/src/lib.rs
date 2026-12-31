@@ -10,6 +10,8 @@ mod pdf_text;
 mod rows;
 
 pub use export::{to_tsv, to_xlsx};
-pub use index::{Attr, FileInfo, IndexReport, Library, PageRef, Row, index_library};
+pub use index::{
+    Attr, FileInfo, IndexReport, Library, PageRef, Row, index_library, index_library_with,
+};
 pub use matcher::{Candidate, Citation, MatchResult, Matches, Verdict, match_lines};
 pub use parse::{Component, Constraint, NOT_PARSED, Op, Parsed, SpecLine, Unit, parse, parse_line};

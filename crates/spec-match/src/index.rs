@@ -88,6 +88,15 @@ struct Cache {
 /// Indexes every `*.pdf` under `dir` (recursive). Reads only files whose mtime or size changed since the
 /// cache in `cache_dir` was written; drops entries for files that are gone. Source files are never written.
 pub fn index_library(dir: &Path, cache_dir: &Path) -> std::io::Result<Library> {
+    index_library_with(dir, cache_dir, |_, _| {})
+}
+
+/// `index_library` that calls `progress(done, total)` before each file and once at the end.
+pub fn index_library_with(
+    dir: &Path,
+    cache_dir: &Path,
+    mut progress: impl FnMut(usize, usize),
+) -> std::io::Result<Library> {
     let t0 = Instant::now();
     let mut pdfs = Vec::new();
     find_pdfs(dir, &mut pdfs)?;
@@ -105,7 +114,9 @@ pub fn index_library(dir: &Path, cache_dir: &Path) -> std::io::Result<Library> {
         files: BTreeMap::new(),
     };
     let mut reindexed = 0;
-    for p in pdfs {
+    let total = pdfs.len();
+    for (done, p) in pdfs.into_iter().enumerate() {
+        progress(done, total);
         let meta = std::fs::metadata(&p)?;
         let ns = meta
             .modified()?
@@ -122,6 +133,7 @@ pub fn index_library(dir: &Path, cache_dir: &Path) -> std::io::Result<Library> {
         };
         cache.files.insert(key, e);
     }
+    progress(total, total);
     std::fs::create_dir_all(cache_dir)?;
     let tmp = cache_path.with_extension("json.tmp");
     std::fs::write(&tmp, serde_json::to_vec(&cache)?)?;
