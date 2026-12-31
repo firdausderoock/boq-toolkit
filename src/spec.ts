@@ -1,4 +1,4 @@
-import type { Candidate, Constraint, IndexStatus, MatchResult, Matches, Verdict } from './bridge';
+import type { Candidate, Constraint, IndexStatus, MatchResult, Matches, Unit, Verdict } from './bridge';
 
 export type Kind = Verdict['verdict'];
 // Label + colour class (style.css .ok/.bad/.warn) for each verdict pill.
@@ -9,13 +9,17 @@ export const VERDICTS: Record<Kind, [string, string]> = {
 const RANK: Record<Kind, number> = { cannot_meet: 0, unverified: 1, meets: 2 };
 
 const OPS = { ge: '≥', le: '≤', eq: '=' } as const;
+const UNITS: Record<Unit, string> = {
+  gb: 'GB', tb: 'TB', ghz: 'GHz', core: 'cores', w: 'W', gbps: 'Gb/s', u: 'U', port: 'ports', year: 'years', count: '', level: '',
+};
 const num = (v: number) => String(+v.toFixed(3));
 
-/** `memory capacity ≥ 512 GB`, same words as the export; empty when the line was not parsed. */
+/** `memory capacity ≥ 512 GB`; empty when the line was not parsed. */
 export function constraintText(c: Constraint | null): string {
   if (!c) return '';
-  const rel = c.op === 'range' ? `${num(c.value)}–${num(c.value_hi ?? c.value)}` : `${OPS[c.op]} ${num(c.value)}`;
-  return `${c.component} ${c.attr.replaceAll('_', ' ')} ${rel} ${c.unit.toUpperCase()}`;
+  const rel = c.op === 'range' ? `${num(c.value)}–${num(c.value_hi ?? c.value)}` : `${OPS[c.op]}\u00a0${num(c.value)}`;
+  // no-break spaces keep operator, value and unit together
+  return `${c.component} ${c.attr.replaceAll('_', ' ')} ${rel}${UNITS[c.unit] ? '\u00a0' + UNITS[c.unit] : ''}`;
 }
 
 export function candidates(v: Verdict): Candidate[] {
@@ -42,7 +46,7 @@ export function displayRows(m: Matches): DisplayRow[] {
   return rows;
 }
 
-export interface Cell { kind: Kind; skus: string[]; reasons: string[] }
+export interface Cell { kind: Kind; skus: string[]; nearest: string | null; reasons: string[] }
 export interface Compare { platforms: string[]; rows: { line: string; cells: Cell[] }[]; fits: number[] }
 
 /** Spec lines × the searched platforms. A result with no platform (unparsed, or no rows of that component in any
@@ -52,17 +56,22 @@ export function compare(m: Matches, platforms: string[]): Compare {
   const rows = lines.map(line => ({
     line,
     cells: platforms.map(p => {
-      const cell: Cell = { kind: 'meets', skus: [], reasons: [] };
+      const cell: Cell = { kind: 'meets', skus: [], nearest: null, reasons: [] };
       const rs = m.results.filter(r => r.line === line && (r.platform === p || r.platform === null));
-      if (!rs.length) return { kind: 'unverified' as Kind, skus: [], reasons: [`no rows on ${p}`] };
+      if (!rs.length) return { kind: 'unverified' as Kind, skus: [], nearest: null, reasons: [`no rows on ${p}`] };
       for (const r of rs) {
         const v = r.verdict;
         if (RANK[v.verdict] < RANK[cell.kind]) cell.kind = v.verdict;
         if (v.verdict === 'meets') cell.skus.push(v.best.sku);
         if (v.verdict === 'unverified') cell.reasons.push(v.reason);
-        if (v.verdict === 'cannot_meet') cell.reasons.push(`nearest ${v.near_miss.sku}`);
+        if (v.verdict === 'cannot_meet') {
+          cell.nearest ??= v.near_miss.sku;
+          cell.reasons.push(`${constraintText(r.constraint)}: nearest ${v.near_miss.sku}`);
+        }
       }
-      cell.skus = [...new Set(cell.skus)];
+      // Meets SKUs under a worse verdict would read as a fit
+      cell.skus = cell.kind === 'meets' ? [...new Set(cell.skus)] : [];
+      if (cell.kind !== 'cannot_meet') cell.nearest = null;
       return cell;
     }),
   }));

@@ -17,11 +17,12 @@ test('every verdict has a label and colour; Cannot meet is red, Unverified amber
   expect(VERDICTS.unverified).toEqual(['Unverified', 'warn']);
 });
 
-test('constraint text: operators, range, decimal trim, unparsed', () => {
-  expect(constraintText(cons())).toBe('cpu cores ≥ 16 CORE');
-  expect(constraintText(cons({ component: 'cpu', attr: 'clock', op: 'le', value: 2.4000001, unit: 'ghz' }))).toBe('cpu clock ≤ 2.4 GHZ');
+test('constraint text: operators, range, decimal trim, units, unparsed', () => {
+  expect(constraintText(cons())).toBe('cpu cores ≥\u00a016\u00a0cores');
+  expect(constraintText(cons({ component: 'cpu', attr: 'clock', op: 'le', value: 2.4000001, unit: 'ghz' }))).toBe('cpu clock ≤\u00a02.4\u00a0GHz');
   expect(constraintText(cons({ component: 'memory', attr: 'max_capacity', op: 'range', value: 2, value_hi: 4, unit: 'tb' })))
-    .toBe('memory max capacity 2–4 TB');
+    .toBe('memory max capacity 2–4\u00a0TB');
+  expect(constraintText(cons({ component: 'raid', attr: 'level', op: 'eq', value: 5, unit: 'level' }))).toBe('raid level =\u00a05');
   expect(constraintText(null)).toBe('');
 });
 
@@ -51,7 +52,9 @@ test('compare: worst verdict per cell, null platform applies to all, missing pla
     ['meets', 'cannot_meet'], ['meets', 'unverified'], ['unverified', 'unverified'],
   ]);
   expect(c.rows[0].cells[0].skus).toEqual(['P1-B21', 'P2-B21']);
-  expect(c.rows[0].cells[1].reasons).toEqual(['nearest P4-B21']);
+  expect(c.rows[0].cells[1]).toMatchObject({ skus: [], nearest: 'P4-B21' });
+  expect(c.rows[0].cells[1].reasons).toEqual(['cpu clock ≥\u00a016\u00a0cores: nearest P4-B21']);
+  expect(c.rows[1].cells[1]).toMatchObject({ kind: 'unverified', skus: [], nearest: null, reasons: ['no rows on B'] });
   expect(c.fits).toEqual([2, 0]);
 });
 

@@ -5,8 +5,10 @@
   import type { MapRow, Status } from './flow';
   import SourcePicker from './SourcePicker.svelte';
   import Preview from './Preview.svelte';
+  import SpecTranslator from './SpecTranslator.svelte';
 
   let { api }: { api: Bridge } = $props();
+  let mode = $state<'boq' | 'spec'>('boq');
   type Selected = FileRow & { id: number; selected: boolean };
   const labels = Object.entries(kinds);
   const later = [
@@ -45,7 +47,7 @@
     let stop: (() => void) | undefined;
     let destroyed = false;
     void api.recent().then(list => { recent = list; }).catch(fail);
-    void api.onDrop(() => { if (step === 1) void pick('drop'); }).then(unlisten => {
+    void api.onDrop(() => { if (mode === 'boq' && step === 1) void pick('drop'); }).then(unlisten => {
       if (destroyed) unlisten(); else stop = unlisten;
     }).catch(fail);
     return () => { destroyed = true; stop?.(); };
@@ -141,16 +143,21 @@
 </script>
 
 <div class="win">
-  <nav class="side" aria-label="Steps">
+  <nav class="side" aria-label="Tools and steps">
     <div class="brand"><img src="/logo.svg" alt="" width="22" height="22">BoQ Toolkit</div>
-    {#each STEPS as title, i}
+    <div class="modes" role="group" aria-label="Tool">
+      <button aria-pressed={mode === 'boq'} onclick={() => { mode = 'boq'; }}>BoQ flow</button>
+      <button aria-pressed={mode === 'spec'} onclick={() => { mode = 'spec'; }}>Spec Translator</button>
+    </div>
+    {#if mode === 'boq'}{#each STEPS as title, i}
       <button class="step" aria-current={step === i + 1 ? 'step' : undefined}
         disabled={!!busy || !reachable(i + 1, reached, toc)} onclick={() => go(i + 1)}>
         <b aria-hidden="true">{i + 1}</b>{title}
       </button>
-    {/each}
+    {/each}{/if}
   </nav>
-  <main class="main" bind:this={main}>
+  <SpecTranslator {api} hidden={mode !== 'spec'} />
+  <main class="main" bind:this={main} hidden={mode !== 'boq'}>
     <header>
       <h1 tabindex="-1" bind:this={heading}>{step === 1 ? 'Select a deal folder' : step === 2 ? `Files found · ${files.length}` : step === 4 ? 'Map requirements to BoQ items' : step === 5 ? (toc ? 'Preview: ToC (side-by-side, from your template)' : 'Preview: Clean BoQ') : STEPS[step - 1]}</h1>
       <div role="status" class={busy || warning ? 'notice' : 'sr-only'}>{busy || warning}</div>
