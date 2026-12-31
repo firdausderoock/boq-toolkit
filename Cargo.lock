@@ -3406,7 +3406,10 @@ dependencies = [
 name = "spec-match"
 version = "0.1.0"
 dependencies = [
+ "boq-core",
+ "pdf-extract",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

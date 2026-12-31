@@ -1,9 +1,9 @@
 //! Bahasa tender spec lines to typed constraints. Rules only, no I/O.
 
 use crate::num::tokens;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Component {
     Cpu,
@@ -28,7 +28,7 @@ pub enum Op {
 }
 
 /// `Gb`/`Tb` are decimal bytes (1 TB = 1000 GB); `Gbps` is link speed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Unit {
     Gb,
@@ -91,10 +91,13 @@ const COMPONENTS: &[(&str, Component)] = &[
     ("nic", Nic),
     ("lan", Nic),
     ("ethernet", Nic),
+    ("adapter", Nic),
     ("hba", Hba),
     ("fc", Hba),
     ("fibre channel", Hba),
     ("gpu", Gpu),
+    ("accelerator", Gpu),
+    ("akselerator", Gpu),
     ("psu", Psu),
     ("catu daya", Psu),
     ("power supply", Psu),
