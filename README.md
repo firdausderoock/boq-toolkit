@@ -57,6 +57,8 @@ Switch to **Spec Translator** at the top of the sidebar. It is separate from the
 3. Narrow the **Platforms** if needed. **Spec lines** lists each parsed constraint per platform with up to 3 candidates, a verdict (Meets, Cannot meet with the nearest option, Unverified with the reason; a `setara` tag when the line accepts an equivalent) and the source file, page and line. Click a source to copy it. **Compare platforms** shows spec lines × platforms with the worst verdict per cell, to see which server fits the tender.
 4. **Copy TSV** pastes into Excel; **Save XLSX…** writes a new `<name>_vN.xlsx` and never overwrites. Cannot meet means "not in this library", not "HPE can't". No prices are read or written. Scanned pages are listed, not OCR'd.
 
+Usage, limits and privacy: [`docs/spec-translator.md`](docs/spec-translator.md). Real-QuickSpecs results and timings: [`docs/spec-translator-smoke.md`](docs/spec-translator-smoke.md).
+
 ## Develop
 
 ```sh
