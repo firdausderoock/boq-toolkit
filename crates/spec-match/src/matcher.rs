@@ -1,0 +1,275 @@
+//! Spec constraints against indexed QuickSpecs rows: one verdict per constraint and platform. Every Meets is cited.
+
+use crate::index::{Library, Row};
+use crate::parse::{Component, Constraint, NOT_PARSED, Op, Parsed, SpecLine, Unit, find_word};
+use serde::Serialize;
+use std::collections::BTreeMap;
+
+/// Where a row was read. Fields are private and `new` rejects empty parts, so every `Candidate`
+/// (and so every `Meets`) carries a real file, page and source line.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Citation {
+    file: String,
+    page: u32,
+    raw_line: String,
+}
+
+impl Citation {
+    pub fn new(file: &str, page: u32, raw_line: &str) -> Option<Self> {
+        (!file.is_empty() && page > 0 && !raw_line.trim().is_empty()).then(|| Self {
+            file: file.into(),
+            page,
+            raw_line: raw_line.into(),
+        })
+    }
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+    pub fn page(&self) -> u32 {
+        self.page
+    }
+    pub fn raw_line(&self) -> &str {
+        &self.raw_line
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Candidate {
+    pub sku: String,
+    pub description: String,
+    pub platform: String,
+    /// Row value that was compared, in the constraint's unit.
+    pub value: f64,
+    pub citation: Citation,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "verdict", rename_all = "snake_case")]
+pub enum Verdict {
+    /// Closest fit first; `1 + more.len()` is at most the requested top N.
+    Meets {
+        best: Candidate,
+        more: Vec<Candidate>,
+    },
+    /// Rows have this attribute but none satisfies it; the nearest one.
+    CannotMeet {
+        near_miss: Candidate,
+    },
+    Unverified {
+        reason: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MatchResult {
+    /// Spec line as pasted.
+    pub line: String,
+    /// `None` when the line was not parsed.
+    pub constraint: Option<Constraint>,
+    /// `None` when no searched platform has rows of the component, or the line was not parsed.
+    pub platform: Option<String>,
+    /// The line says `setara`: an equivalent is acceptable.
+    pub equivalent_ok: bool,
+    pub verdict: Verdict,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Matches {
+    pub results: Vec<MatchResult>,
+    /// Files searched after the platform filter: "Cannot meet" means "not in these files".
+    pub searched_files: Vec<String>,
+}
+
+/// Verdicts per spec line, constraint and platform (platforms sorted by name). `platform` filters
+/// rows by exact platform name, case-insensitive; `None` searches all. `top_n` caps Meets candidates.
+pub fn match_lines(
+    lines: &[SpecLine],
+    lib: &Library,
+    platform: Option<&str>,
+    top_n: usize,
+) -> Matches {
+    let wanted = |p: &str| platform.is_none_or(|f| f.eq_ignore_ascii_case(p));
+    let searched_files = lib
+        .report
+        .file_info
+        .iter()
+        .filter(|f| f.error.is_none() && wanted(&f.platform))
+        .map(|f| f.file.clone())
+        .collect();
+    let rows: Vec<&Row> = lib.rows.iter().filter(|r| wanted(&r.platform)).collect();
+    let mut results = Vec::new();
+    for l in lines {
+        let lower = l.text.to_ascii_lowercase();
+        let Parsed::Constraints(cs) = &l.parsed else {
+            results.push(MatchResult {
+                line: l.text.clone(),
+                constraint: None,
+                platform: None,
+                equivalent_ok: find_word(&lower, "setara").is_some(),
+                verdict: unverified(NOT_PARSED),
+            });
+            continue;
+        };
+        for c in cs {
+            let vendor = (c.component == Component::Cpu && !c.equivalent_ok)
+                .then(|| vendor(&lower))
+                .flatten();
+            let mut by_platform: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
+            for r in rows
+                .iter()
+                .filter(|r| r.attrs.iter().any(|a| a.component == c.component))
+            {
+                by_platform.entry(&r.platform).or_default().push(r);
+            }
+            let mut push = |platform: Option<&str>, verdict| {
+                results.push(MatchResult {
+                    line: l.text.clone(),
+                    constraint: Some(c.clone()),
+                    platform: platform.map(Into::into),
+                    equivalent_ok: c.equivalent_ok,
+                    verdict,
+                })
+            };
+            if by_platform.is_empty() {
+                push(
+                    None,
+                    unverified(&format!(
+                        "no {} rows in the searched files",
+                        name(c.component)
+                    )),
+                );
+            }
+            for (p, rs) in by_platform {
+                push(Some(p), verdict(c, &rs, vendor, top_n.max(1)));
+            }
+        }
+    }
+    Matches {
+        results,
+        searched_files,
+    }
+}
+
+fn verdict(c: &Constraint, rows: &[&Row], vendor: Option<&str>, top_n: usize) -> Verdict {
+    // (overshoot or miss distance, raw line length = citation clarity, candidate)
+    let (mut fits, mut misses, mut other_vendor) = (vec![], vec![], vec![]);
+    for r in rows {
+        let Some(citation) = Citation::new(&r.file, r.page, &r.raw_line) else {
+            continue;
+        };
+        let best = r
+            .attrs
+            .iter()
+            .filter(|a| a.component == c.component && a.attr == c.attr)
+            .filter_map(|a| in_unit(a.value, a.unit, c.unit))
+            .map(|v| (score(c, v), v))
+            .min_by(|a, b| a.0.0.total_cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1)));
+        let Some(((miss, over), value)) = best else {
+            continue;
+        };
+        let cand = Candidate {
+            sku: r.sku.clone(),
+            description: r.description.clone(),
+            platform: r.platform.clone(),
+            value,
+            citation,
+        };
+        // shorter source line = clearer citation
+        let clarity = r.raw_line.len();
+        // a miss is a miss whatever the vendor; a fit from the other vendor is only a vendor question
+        let other =
+            vendor.is_some_and(|v| self::vendor(&r.description.to_ascii_lowercase()) != Some(v));
+        if miss > 0.0 {
+            misses.push((miss, clarity, cand));
+        } else if other {
+            other_vendor.push(cand.sku);
+        } else {
+            fits.push((over, clarity, cand));
+        }
+    }
+    let rank = |mut v: Vec<(f64, usize, Candidate)>| {
+        v.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then(a.1.cmp(&b.1))
+                .then(a.2.sku.cmp(&b.2.sku))
+        });
+        v.into_iter().map(|t| t.2)
+    };
+    let mut fits: Vec<Candidate> = rank(fits).take(top_n).collect();
+    if !fits.is_empty() {
+        let best = fits.remove(0);
+        return Verdict::Meets { best, more: fits };
+    }
+    if let Some(v) = vendor.filter(|_| !other_vendor.is_empty()) {
+        return unverified(&format!(
+            "the line names {v} without 'setara'; {} not confirmed {v}",
+            other_vendor.join(", ")
+        ));
+    }
+    match rank(misses).next() {
+        // a memory row is one module: a bigger total may still be reachable with more modules
+        Some(m) if c.component == Component::Memory && c.attr == "capacity" => {
+            unverified(&format!(
+                "largest module {} is {} {}; total capacity depends on the module count",
+                m.sku,
+                m.value,
+                unit(c.unit)
+            ))
+        }
+        Some(near_miss) => Verdict::CannotMeet { near_miss },
+        None => unverified(&format!("no {} {} value found", name(c.component), c.attr)),
+    }
+}
+
+/// (distance outside the allowed interval, overshoot inside it); both 0 = exact fit.
+fn score(c: &Constraint, v: f64) -> (f64, f64) {
+    let (lo, hi) = match c.op {
+        Op::Ge => (c.value, f64::INFINITY),
+        Op::Le => (f64::NEG_INFINITY, c.value),
+        Op::Eq => (c.value, c.value),
+        Op::Range => (c.value, c.value_hi.unwrap_or(c.value)),
+    };
+    let eps = 1e-9 * c.value.abs().max(1.0);
+    let miss = if v < lo - eps {
+        lo - v
+    } else if v > hi + eps {
+        v - hi
+    } else {
+        0.0
+    };
+    let over = if lo.is_finite() { v - lo } else { hi - v };
+    (miss, over.max(0.0))
+}
+
+fn in_unit(v: f64, from: Unit, to: Unit) -> Option<f64> {
+    match (from, to) {
+        _ if from == to => Some(v),
+        (Unit::Tb, Unit::Gb) => Some(v * 1000.0),
+        (Unit::Gb, Unit::Tb) => Some(v / 1000.0),
+        _ => None,
+    }
+}
+
+/// CPU vendor named in lower-case text; `None` when neither or both are named.
+fn vendor(lower: &str) -> Option<&'static str> {
+    let has = |ws: &[&str]| ws.iter().any(|w| find_word(lower, w).is_some());
+    match (has(&["intel", "xeon"]), has(&["amd", "epyc"])) {
+        (true, false) => Some("Intel"),
+        (false, true) => Some("AMD"),
+        _ => None,
+    }
+}
+
+fn unverified(reason: &str) -> Verdict {
+    Verdict::Unverified {
+        reason: reason.into(),
+    }
+}
+
+pub(crate) fn name(c: Component) -> String {
+    format!("{c:?}").to_lowercase()
+}
+
+pub(crate) fn unit(u: Unit) -> String {
+    format!("{u:?}").to_uppercase()
+}

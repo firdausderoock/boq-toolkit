@@ -277,7 +277,7 @@ fn clauses(s: &str) -> Vec<(usize, usize)> {
 }
 
 /// First match of `w` in `hay` with no letter or digit on either side.
-fn find_word(hay: &str, w: &str) -> Option<usize> {
+pub(crate) fn find_word(hay: &str, w: &str) -> Option<usize> {
     let b = hay.as_bytes();
     let mut from = 0;
     while let Some(i) = hay[from..].find(w) {
