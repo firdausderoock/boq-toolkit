@@ -21,6 +21,24 @@ export interface Report {
 export interface Output { kind: string; file: string | null; rows: number; report: Report | null; error: string | null }
 export interface Options { boq: number; clean: boolean; toc: number | null; nodes: number | null }
 
+export type Unit = 'gb' | 'tb' | 'ghz' | 'core' | 'w' | 'gbps' | 'u' | 'port' | 'year' | 'count' | 'level';
+export interface Constraint {
+  component: string; attr: string; op: 'ge' | 'le' | 'eq' | 'range'; value: number; value_hi: number | null;
+  unit: Unit; equivalent_ok: boolean; note: string | null; raw: string;
+}
+export interface Citation { file: string; page: number; raw_line: string }
+export interface Candidate { sku: string; description: string; platform: string; value: number; citation: Citation }
+export type Verdict =
+  | { verdict: 'meets'; best: Candidate; more: Candidate[] }
+  | { verdict: 'cannot_meet'; near_miss: Candidate }
+  | { verdict: 'unverified'; reason: string };
+export interface MatchResult { line: string; constraint: Constraint | null; platform: string | null; equivalent_ok: boolean; verdict: Verdict }
+export interface Matches { results: MatchResult[]; searched_files: string[] }
+export interface IndexStatus {
+  folder: string; files: number; pages: number; rows: number; unreadable_pages: string[]; ms: number;
+  reindexed: number; platforms: string[]; file_errors: string[]; warning: string | null;
+}
+
 // The UI receives labels and session indexes only; Rust keeps every filesystem path.
 export const bridge = {
   recent: () => invoke<string[]>('recent'),
@@ -31,5 +49,15 @@ export const bridge = {
   export: (mapping: Mapping) => invoke<Output[]>('export_files', { mapping }),
   finder: () => invoke<void>('show_in_finder'),
   onDrop: (f: () => void) => listen('deal-dropped', f),
+  specRecent: () => invoke<string[]>('spec_recent'),
+  specIndex: (source: 'picker' | 'recent' | 'current', index?: number) =>
+    invoke<IndexStatus | null>('spec_index', { source, index }),
+  specQuery: (text: string, platforms: string[]) => invoke<Matches>('spec_query', { text, platforms }),
+  specLoad: () => invoke<{ name: string; text: string } | null>('spec_load_file'),
+  specCopyTsv: () => invoke<number>('spec_copy_tsv'),
+  specSaveXlsx: () => invoke<string | null>('spec_save_xlsx'),
+  copyText: (text: string) => invoke<void>('copy_text', { text }),
+  onSpecProgress: (f: (p: { done: number; total: number }) => void) =>
+    listen<{ done: number; total: number }>('spec-progress', e => f(e.payload)),
 };
 export type Bridge = typeof bridge;
