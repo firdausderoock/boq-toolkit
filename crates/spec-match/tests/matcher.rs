@@ -81,6 +81,33 @@ fn meets_is_cited_and_ranked_by_smallest_overshoot_per_platform() {
 }
 
 #[test]
+fn thousands_separators_never_meet_a_smaller_part() {
+    // DL901 tops out at 1600 W: `1,000 W` Meets with a >=1000 W part, `2,000W` cannot meet
+    let m = run("Power supply minimal 1,000 W", &[]);
+    assert_eq!(skus(&on(&m, "DL901 Gen13").verdict)[0], "P90106-B21");
+    for r in &m.results {
+        if let Verdict::Meets { best, more } = &r.verdict {
+            assert!(
+                std::iter::once(best).chain(more).all(|c| c.value >= 1000.0),
+                "{r:?}"
+            );
+        }
+    }
+    assert!(matches!(
+        on(&run("Power supply minimal 2,000W", &[]), "DL901 Gen13").verdict,
+        Verdict::CannotMeet { .. }
+    ));
+    let m = run("Power supply minimal 1 000 W", &[]);
+    assert_eq!(m.results.len(), 1);
+    assert_eq!(
+        m.results[0].verdict,
+        Verdict::Unverified {
+            reason: spec_match::AMBIGUOUS.into()
+        }
+    );
+}
+
+#[test]
 fn cannot_meet_shows_the_nearest_row() {
     let m = run("Hot-plug redundant power supply min. 2000W", &[]);
     let Verdict::CannotMeet { near_miss } = &on(&m, "DL901 Gen13").verdict else {

@@ -1,7 +1,7 @@
 //! Spec constraints against indexed QuickSpecs rows: one verdict per constraint and platform. Every Meets is cited.
 
 use crate::index::{Library, Row};
-use crate::parse::{Component, Constraint, NOT_PARSED, Op, Parsed, SpecLine, Unit, find_word};
+use crate::parse::{Component, Constraint, Op, Parsed, SpecLine, Unit, find_word};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -96,15 +96,18 @@ pub fn match_lines(lines: &[SpecLine], lib: &Library, platforms: &[&str], top_n:
     let mut results = Vec::new();
     for l in lines {
         let lower = l.text.to_ascii_lowercase();
-        let Parsed::Constraints(cs) = &l.parsed else {
-            results.push(MatchResult {
-                line: l.text.clone(),
-                constraint: None,
-                platform: None,
-                equivalent_ok: find_word(&lower, "setara").is_some(),
-                verdict: unverified(NOT_PARSED),
-            });
-            continue;
+        let cs = match &l.parsed {
+            Parsed::Constraints(cs) => cs,
+            Parsed::Unparsed { reason } => {
+                results.push(MatchResult {
+                    line: l.text.clone(),
+                    constraint: None,
+                    platform: None,
+                    equivalent_ok: find_word(&lower, "setara").is_some(),
+                    verdict: unverified(reason),
+                });
+                continue;
+            }
         };
         for c in cs {
             let vendor = (c.component == Component::Cpu && !c.equivalent_ok)

@@ -92,17 +92,30 @@ fn unit_at(c: &str, mut i: usize) -> (Option<Unit>, usize) {
     (None, num_end)
 }
 
-/// `2,4` and `2.4` are decimals; `1.000` is thousands except before GHz; `1.000,5` mixes both.
+/// Decimal mark rule (docs/spec-translator.md, Limits). `None` = ambiguous, the line stays Unverified.
+/// - `.` and `,` both: the last one is the decimal mark (`1.000,5`, `1,000.5`).
+/// - one kind, every group after it exactly 3 digits (`1.000`, `1,600`): thousands before W, GB and counts,
+///   a decimal before GHz (`2,400 GHz`), ambiguous before any other unit or none (`3,840 TB`).
+/// - otherwise a decimal (`2,4`, `3,84`, `1.5`).
 pub(crate) fn number(t: &str, unit: Option<Unit>) -> Option<f64> {
-    let s = if t.contains('.') && t.contains(',') {
-        t.replace('.', "").replace(',', ".")
-    } else if t.contains('.')
-        && unit != Some(Unit::Ghz)
-        && t.split('.').skip(1).all(|g| g.len() == 3)
-    {
-        t.replace('.', "")
-    } else {
-        t.replace(',', ".")
+    let s = match (t.rfind('.'), t.rfind(',')) {
+        (None, None) => t.to_string(),
+        (Some(d), Some(c)) => {
+            let (group, dec) = if d > c { (',', '.') } else { ('.', ',') };
+            t.replace(group, "").replace(dec, ".")
+        }
+        (d, _) => {
+            let sep = if d.is_some() { '.' } else { ',' };
+            if !t.split(sep).skip(1).all(|g| g.len() == 3) {
+                t.replace(sep, ".")
+            } else {
+                match unit {
+                    Some(Unit::W | Unit::Gb | Unit::Count) => t.replace(sep, ""),
+                    Some(Unit::Ghz) => t.replace(sep, "."),
+                    _ => return None,
+                }
+            }
+        }
     };
     s.parse().ok()
 }

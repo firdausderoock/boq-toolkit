@@ -47,8 +47,13 @@ The footer under the results lists the files that were searched. Read **Cannot m
   sentences without a number and a unit are Unverified "not parsed".
 - **Cannot meet = not in this library.** It does not mean HPE has no such option. Add the right QuickSpecs and
   re-index.
-- **GB/TB are decimal.** 1 TB = 1000 GB, which is how HPE drive and memory sizes are written. `2,4` and `2.4` are both
-  2.4, and `1.000` is one thousand (except before GHz).
+- **GB/TB are decimal.** 1 TB = 1000 GB, which is how HPE drive and memory sizes are written.
+- **Numbers.** `2,4` and `2.4` are both 2.4. A `.` or `,` followed by exactly 3 digits (`1.000`, `1,600`,
+  `1,000,000`) is a thousands separator before W, GB and counts, and a decimal before GHz (`2,400 GHz` = 2.4). Before
+  any other unit (`3,840 TB`, `2,500 GbE`) it is ambiguous and the line is Unverified "ambiguous number". With both
+  marks the last one is the decimal: `1.000,5` = `1,000.5` = 1000.5. A space between digit groups (`1 000 W`,
+  `2 048 GB`) is also ambiguous (one thousand, or 2 × 800 W?), so the line is Unverified. Write `1000` to be safe.
+  No-break spaces from DOCX count as spaces.
 - A SKU description that wraps onto a second line keeps only its first line.
 - Rack height cites the bezel or rail kit that states the chassis U, not the server SKU.
 

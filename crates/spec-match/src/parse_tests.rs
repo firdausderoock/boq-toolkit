@@ -340,3 +340,99 @@ fn unparseable_line_is_kept_unverified() {
     assert_eq!(lines[1].text, "Memori 64 GB");
     assert!(matches!(&lines[1].parsed, Parsed::Constraints(c) if c[0].raw == "Memori 64 GB"));
 }
+
+fn ambiguous(line: &str) {
+    assert_eq!(
+        parse_line(line),
+        Parsed::Unparsed { reason: AMBIGUOUS },
+        "{line}"
+    );
+}
+
+#[test]
+fn comma_thousands_before_w_gb_and_counts() {
+    let psu = |line, w| check(line, &[(Psu, "power", Ge, w, None, W)]);
+    psu("Power supply minimal 1,000 W", 1000.0);
+    psu("Power supply minimal 1,600 W", 1600.0);
+    psu("Power supply minimal 2,000W", 2000.0);
+    psu("Power supply minimal 1,000,000 W", 1_000_000.0);
+    check(
+        "Memori minimal 1,024 GB",
+        &[(Memory, "capacity", Ge, 1024.0, None, Gb)],
+    );
+    // just outside: 2 or 4 digits after the comma is a decimal
+    psu("Power supply minimal 1,60 W", 1.6);
+    psu("Power supply minimal 1,6000 W", 1.6);
+    // both marks: the last one is the decimal mark
+    psu("Power supply minimal 1,000.5 W", 1000.5);
+    psu("Power supply minimal 1.000,5 W", 1000.5);
+}
+
+#[test]
+fn comma_decimals_stay_decimals() {
+    check(
+        "Prosesor minimal 2,4 GHz",
+        &[(Cpu, "clock", Ge, 2.4, None, Ghz)],
+    );
+    check(
+        "SSD minimal 3,84 TB",
+        &[(Storage, "capacity", Ge, 3.84, None, Tb)],
+    );
+    check(
+        "SSD minimal 1,5 TB",
+        &[(Storage, "capacity", Ge, 1.5, None, Tb)],
+    );
+    // 3-digit groups before GHz are decimals, as with `.`
+    check(
+        "Prosesor minimal 2,400 GHz",
+        &[(Cpu, "clock", Ge, 2.4, None, Ghz)],
+    );
+}
+
+#[test]
+fn three_digit_group_before_other_units_is_ambiguous() {
+    // 3.84 TB or 3840 TB: no Meets on a value the line may not state
+    ambiguous("SSD minimal 3,840 TB");
+    ambiguous("SSD minimal 3.840 TB");
+    ambiguous("NIC minimal 2,500 GbE");
+    ambiguous("Memori 256 GB s/d 1,536 TB");
+}
+
+#[test]
+fn space_thousands_are_ambiguous_never_zero() {
+    ambiguous("Power supply minimal 1 000 W");
+    ambiguous("Power supply minimal 1 000W");
+    ambiguous("Memori minimal 2 048 GB");
+    ambiguous("Power supply 2 800 W");
+    // just outside: a 2- or 4-digit second number is a separate value
+    check("SSD 8 2,4 TB", &[(Storage, "capacity", Eq, 2.4, None, Tb)]);
+    check(
+        "Power supply 2 1600 W",
+        &[(Psu, "power", Eq, 1600.0, None, W)],
+    );
+    check(
+        "Garansi 3 tahun",
+        &[(Warranty, "years", Eq, 3.0, None, Year)],
+    );
+}
+
+#[test]
+fn no_break_spaces_are_spaces() {
+    check(
+        "Prosesor minimal 2,4\u{a0}GHz",
+        &[(Cpu, "clock", Ge, 2.4, None, Ghz)],
+    );
+    check(
+        "Power supply minimal 1.000\u{a0}W",
+        &[(Psu, "power", Ge, 1000.0, None, W)],
+    );
+    check(
+        "Power supply minimal 800\u{202f}W",
+        &[(Psu, "power", Ge, 800.0, None, W)],
+    );
+    ambiguous("Power supply minimal 1\u{a0}000 W");
+    ambiguous("Power supply minimal 1\u{202f}000\u{a0}W");
+    assert!(
+        matches!(&parse_line("PSU\u{a0}800\u{a0}W"), Parsed::Constraints(c) if c[0].raw == "PSU 800 W")
+    );
+}

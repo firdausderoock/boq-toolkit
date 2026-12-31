@@ -72,6 +72,8 @@ pub struct SpecLine {
 }
 
 pub const NOT_PARSED: &str = "not parsed";
+pub const AMBIGUOUS: &str =
+    "ambiguous number: write 1000 or 1.000 for thousands, 2,4 for a decimal";
 const DECIMAL_NOTE: &str = "decimal units: 1 TB = 1000 GB";
 
 use Component::*;
@@ -141,7 +143,12 @@ pub fn parse(input: &str) -> Vec<SpecLine> {
 }
 
 pub fn parse_line(line: &str) -> Parsed {
+    // DOCX text carries no-break and narrow no-break spaces
+    let line = &line.replace(['\u{a0}', '\u{202f}'], " ");
     let lower = line.to_ascii_lowercase();
+    if spaced_thousands(&lower) {
+        return Parsed::Unparsed { reason: AMBIGUOUS };
+    }
     let equivalent_ok = find_word(&lower, "setara").is_some();
     let mut comp = None;
     let mut out = Vec::new();
@@ -175,7 +182,8 @@ pub fn parse_line(line: &str) -> Parsed {
             });
             if let Some(n) = joined {
                 lo = lo_as(n);
-                (hi, end, unit, this_op) = (n.value, n.end, n.unit.or(t.unit), Op::Range);
+                hi = Some(n.value.unwrap_or(f64::NAN));
+                (end, unit, this_op) = (n.end, n.unit.or(t.unit), Op::Range);
                 if op == Op::Range {
                     op = Op::Eq;
                 }
@@ -224,8 +232,13 @@ pub fn parse_line(line: &str) -> Parsed {
             }
         }
     }
-    out.retain(|c| c.value.is_finite() && c.value_hi.is_none_or(f64::is_finite));
-    if out.is_empty() {
+    // an unreadable value (`3,840 TB`) makes the whole line Unverified, never a dropped or guessed constraint
+    if out
+        .iter()
+        .any(|c| !c.value.is_finite() || c.value_hi.is_some_and(|h| !h.is_finite()))
+    {
+        Parsed::Unparsed { reason: AMBIGUOUS }
+    } else if out.is_empty() {
         Parsed::Unparsed { reason: NOT_PARSED }
     } else {
         Parsed::Constraints(out)
@@ -314,6 +327,18 @@ fn clauses(s: &str) -> Vec<(usize, usize)> {
     }
     out.push((st, b.len()));
     out
+}
+
+/// `1 000 W`, `2 800 W`: a 1-3 digit word then a word opening with exactly 3 digits. Thousands or two numbers.
+fn spaced_thousands(s: &str) -> bool {
+    let w: Vec<&[u8]> = s.split_whitespace().map(str::as_bytes).collect();
+    w.windows(2).any(|p| {
+        (1..=3).contains(&p[0].len())
+            && p[0].iter().all(u8::is_ascii_digit)
+            && p[1].len() >= 3
+            && p[1][..3].iter().all(u8::is_ascii_digit)
+            && p[1].get(3).is_none_or(|c| !c.is_ascii_digit())
+    })
 }
 
 /// First match of `w` in `hay` with no letter or digit on either side.

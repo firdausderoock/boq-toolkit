@@ -179,7 +179,7 @@ Pdfium would extract better from odd PDFs, but it means shipping a 5–10 MB nat
 
 ```rust
 spec_match::parse(input: &str) -> Vec<SpecLine { text, parsed }>   // one per non-empty trimmed line
-spec_match::parse_line(line: &str) -> Parsed::Constraints(Vec<Constraint>) | Parsed::Unparsed { reason: "not parsed" }
+spec_match::parse_line(line: &str) -> Parsed::Constraints(Vec<Constraint>) | Parsed::Unparsed { reason }   // NOT_PARSED | AMBIGUOUS
 ```
 
 - `Constraint { component, attr, op, value, value_hi, unit, equivalent_ok, note, raw }`; `raw` = source clause.
@@ -189,7 +189,10 @@ spec_match::parse_line(line: &str) -> Parsed::Constraints(Vec<Constraint>) | Par
   `equivalent_ok` for the whole line.
 - Units: `gb`/`tb` (decimal, `note` says so), `ghz`, `core`, `w`, `gbps` (GbE, Gb/s, Gbps; `Gb` on NIC/HBA), `u`, `port`,
   `year` (tahun), `count` (`x`, buah, unit), `level` (RAID levels 0/1/5/6/10/50/60).
-- Numbers: `2,4` = `2.4` = 2.4; `1.000` = 1000 (3-digit groups) except before GHz; `1.000,5` = 1000.5.
+- Numbers: `2,4` = `2.4` = 2.4. One `.`/`,` kind with exactly 3-digit groups (`1.000`, `1,600`) = thousands before
+  `w`/`gb`/`count`, decimal before `ghz`, else `AMBIGUOUS`. Both marks: the last is the decimal (`1.000,5` = `1,000.5`
+  = 1000.5). Digit groups split by a space (`1 000 W`) = `AMBIGUOUS`. NBSP / narrow NBSP = space. Any `AMBIGUOUS`
+  value makes the whole line `Unparsed { reason: AMBIGUOUS }`.
 - Component words also include `accelerator`/`akselerator` (GPU) and `adapter` (NIC), for QuickSpecs descriptions.
 
 ## QuickSpecs index (`spec_match::index_library`)
@@ -241,7 +244,7 @@ Candidate { sku, description, platform, value, citation: Citation { file, page, 
   bound (exact fit first), then by the shorter source line, then SKU. `Meets` holds up to `top_n` (min 1).
 - `Citation` has private fields and `Citation::new` refuses an empty file, page 0 or a blank line, so a Meets cannot
   exist without a citation.
-- Cannot meet = rows have the attribute but none fits; `near_miss` is the closest. Unverified reasons: `not parsed`,
+- Cannot meet = rows have the attribute but none fits; `near_miss` is the closest. Unverified reasons: `not parsed`, `ambiguous number: …`,
   `no <component> rows in the searched files`, `no <component> <attr> value found`, a memory total above the largest
   module (total depends on module count), a RAID level no SKU row names (levels sit in controller text), and the CPU
   vendor rule.
